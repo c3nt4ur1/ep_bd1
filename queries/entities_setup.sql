@@ -1,0 +1,48 @@
+CREATE TABLE aircraft(
+    registration VARCHAR(10) NOT NULL PRIMARY KEY,
+    model VARCHAR(4) NOT NULL, --IATA model codes (e.g. B789),
+    seats INTEGER NOT NULL (seats > 0)
+)
+
+CREATE TABLE flight(
+
+    flight_number INTEGER NOT NULL,
+    departure_date DATE NOT NULL,
+    aircraft_registration VARCHAR(10) NOT NULL REFERENCES aircraft(registration),
+    fligh_uid TEXT GENERATED ALWAYS AS (
+        flight_number || "_" || departure_date
+        ) STORED PRIMARY KEY,
+    origin VARCHAR(4) NOT NULL, --Using ICAO codes (4 chars) e.g. SBGR for Guarulhos
+    destination VARCHAR(4) NOT NULL,
+
+    /*
+     * Max seats and occupied seats will be derived from the aircraft and the seatmap respectivelly
+     */
+
+);
+
+CREATE TABLE passenger (
+
+    passenger_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    date_of_birth DATE NOT NULL,
+    document_number VARCHAR(50) UNIQUE NOT NULL,
+    document_issuing_country VARCHAR(3), -- Using ICAO country codes
+    nationality VARCHAR(3),
+    email VARCHAR(255),
+    phone VARCHAR(30)
+
+);
+
+CREATE TABLE seats (
+
+    flight_uid TEXT NOT NULL REFERENCES flight(flight_uid),
+    row_number INTEGER NOT NULL,
+    seat_letter CHAR(1) NOT NULL,
+    passenger_id INTEGER REFERENCES passenger(passenger_id),
+    seat_type INTEGER NOT NULL,
+    PRIMARY KEY (flight_uid, row_number, seat_letter),
+    UNIQUE (flight_uid, passenger_id)
+
+);
