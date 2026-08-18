@@ -1,7 +1,7 @@
 CREATE TABLE aircraft(
     registration VARCHAR(10) NOT NULL PRIMARY KEY,
     model VARCHAR(4) NOT NULL, --IATA model codes (e.g. B789),
-    seats INTEGER NOT NULL (seats > 0)
+    seats INTEGER NOT NULL CHECK (seats > 0)
 )
 
 CREATE TABLE flight(
