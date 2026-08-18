@@ -9,11 +9,11 @@ CREATE TABLE flight(
     flight_number INTEGER NOT NULL,
     departure_date DATE NOT NULL,
     aircraft_registration VARCHAR(10) NOT NULL REFERENCES aircraft(registration),
-    fligh_uid TEXT GENERATED ALWAYS AS (
+    flight_uid TEXT GENERATED ALWAYS AS (
         flight_number || "_" || departure_date
         ) STORED PRIMARY KEY,
     origin VARCHAR(4) NOT NULL, --Using ICAO codes (4 chars) e.g. SBGR for Guarulhos
-    destination VARCHAR(4) NOT NULL,
+    destination VARCHAR(4) NOT NULL
 
     /*
      * Max seats and occupied seats will be derived from the aircraft and the seatmap respectivelly
