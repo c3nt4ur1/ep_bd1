@@ -6,14 +6,12 @@ CREATE TABLE aircraft(
 
 CREATE TABLE flight(
 
-    flight_number INTEGER NOT NULL,
+    flight_number INTEGER NOT NULL CHECK (flight_number > 0),
     departure_date DATE NOT NULL,
     aircraft_registration VARCHAR(10) NOT NULL REFERENCES aircraft(registration),
-    flight_uid TEXT GENERATED ALWAYS AS (
-        flight_number || "_" || departure_date
-        ) STORED PRIMARY KEY,
     origin VARCHAR(4) NOT NULL, --Using ICAO codes (4 chars) e.g. SBGR for Guarulhos
-    destination VARCHAR(4) NOT NULL
+    destination VARCHAR(4) NOT NULL,
+    PRIMARY KEY(flight_number, departure_date)
 
     /*
      * Max seats and occupied seats will be derived from the aircraft and the seatmap respectivelly
@@ -36,13 +34,24 @@ CREATE TABLE passenger (
 );
 
 CREATE TABLE seats (
+    flight_number INTEGER NOT NULL,
+    departure_date DATE NOT NULL,
 
-    flight_uid TEXT NOT NULL REFERENCES flight(flight_uid),
     row_number INTEGER NOT NULL,
     seat_letter CHAR(1) NOT NULL,
+
     passenger_id INTEGER REFERENCES passenger(passenger_id),
     seat_type INTEGER NOT NULL,
-    PRIMARY KEY (flight_uid, row_number, seat_letter),
-    UNIQUE (flight_uid, passenger_id)
 
+    PRIMARY KEY (
+        flight_number,
+        departure_date,
+        row_number,
+        seat_letter
+    ),
+
+    UNIQUE (flight_number, departure_date, passenger_id),
+
+    FOREIGN KEY (flight_number,departure_date) REFERENCES flight (flight_number, departure_date)
 );
+
