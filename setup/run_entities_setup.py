@@ -16,7 +16,7 @@ def main() -> None:
 
     sql_path = Path(__file__).resolve().parent.parent / "queries" / "entities_setup.sql"
     project_root = sql_path.parent.parent
-    load_dotenv(project_root / ".env")
+    load_dotenv(project_root / ".env", override=True)
     connection_string = os.environ.get("POSTGRE_CONNECTION_STRING") or os.environ.get(
         "DATABASE_URL"
     )
@@ -26,6 +26,17 @@ def main() -> None:
             f"POSTGRE_CONNECTION_STRING was not found in {project_root / '.env'} "
             "or the environment"
         )
+
+    connection_options = psycopg.conninfo.conninfo_to_dict(connection_string)
+    for option, variable in (
+        ("host", "POSTGRE_HOST"),
+        ("port", "POSTGRE_PORT"),
+        ("dbname", "POSTGRE_DATABASE"),
+        ("user", "POSTGRE_USER"),
+    ):
+        if os.environ.get(variable):
+            connection_options[option] = os.environ[variable]
+    connection_string = psycopg.conninfo.make_conninfo(**connection_options)
 
     try:
         with psycopg.connect(connection_string) as connection:
