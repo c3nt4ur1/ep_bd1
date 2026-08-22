@@ -1,0 +1,38 @@
+Aeroportos:
+- Registrar/atualizar dados
+- ⁠Ativar/desativar
+- ⁠Listar Rotas que o envolvem
+- ⁠Listar voos (ocorridos ou planejados) para uma dada data
+
+Rotas
+- Criar uma rota entre dois aeroportos
+- ⁠Definir agendamento de voos da rota (*tabela separada:* um número de voo LA1234, um horário de saída, para um determinado dia da semana)
+- ⁠Listar voos que operam na rota
+
+Voos (ocorrências - voos que estão acontecendo agr ou estão a X tempo de ocorrer)
+- Definir/trocar aeronave
+- ⁠Atualizar status (preparação, no terminal, embarcando, em voo, pouso, desembarque, etc…)
+- ⁠Hora de decolagem/pouso (reais e não planejado)
+- ⁠Cancelar
+- ⁠chegar passageiros do voo
+
+Modelos de aeronaves (auto explicativo)
+
+Aeronave
+- associar a voos
+- ⁠associar modelo
+- ⁠atualizar status (manutenção/operacao)
+- ⁠listar histórico/agendamento de voos
+
+Assentos de uma aeronave (quantidade de assentos, de uma aeronave por tipo de cabine - poderíamos fazer disposições diferentes, mas acho que pra esse caso podemos assumir que são sempre 3 colunas de 3 assentos pra econômica e 3 de 2 pra bussines)
+
+Passageiros
+
+Passagens:
+- uma passagem comprada, já tem valor, número de bagagens, código do voo, info do passageiro. (Pra esse projeto não vamos permitir reservar assentos, assentos serão atribuídos de forma aleatória no check-in)
+
+Assentos (os assentos disponíveis de um voo específico diferente da disp de assentos de uma aeronave)
+
+Bagagens
+- Emitir bagagem no sistema
+- ⁠atribuir a um passageiro
