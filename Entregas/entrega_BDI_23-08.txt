@@ -9,7 +9,7 @@ Lucas de Jesus Carvalho - 15591300
 2) Descrição do minimundo (domínio) escolhido:
 O dominio escolhido foi o sistema operacional de uma companhia aerea. O sistema deve ser capaz de fazer
 o gerenciamento dos voos, passageiros, bagagens, aeroportos e aeronaves, sem levar em conta a parte comercial
-de venda para o cliente final.
+de venda para o cliente final. Dessa forma, uma série de eventos ocorrem para a realização da atividade regular de uma companhia, centrados na consultoria, manutenção, alocação e efetivação.
 
 3) Requisitos funcionais:
 - Consultar voos programados para uma data, rota (origem-destino) ou aeroporto
