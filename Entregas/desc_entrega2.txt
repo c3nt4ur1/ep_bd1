@@ -1,0 +1,88 @@
+Tabelas:
+
+- aeroportos
+    - cod_ICAO (PK)
+    - nome
+    - cidade
+    - pais
+    - latitude
+    - longitude
+    - altitude
+
+(SUGERIDO)
+- modelo_aeronave
+    - cod_modelo_aeronave (PK)
+    - fabricante
+    - modelo
+    - qtd_assentos
+    - capacidade_carga
+    - autonomia_km
+
+- aeronaves
+    - cod_aeronave (PK)
+    - cod_modelo_aeronave (FK)
+    - ano_fabricacao
+    - observacoes
+
+- status_aeronave
+    - cod_status_aeronave (PK)
+    - cod_aeronave (FK)
+    - status (ENUM: em_operacao, em_manutencao, indisponivel, fora_de_servico)
+    - datahora
+
+- voo
+    - cod_voo
+    - cod_aeroporto_origem
+    - cod_aeroporto_destino
+    - datahora_estimado_partida
+    - datahora_estimado_chegada
+    - datahora_partida nullable
+    - datahora_chegada nullable
+    - observacoes
+
+ENUM: programado, atrasado, cancelado, em_voo, concluido)
+- status_voo
+    - cod_status_voo (PK)
+    - cod_voo (FK)
+    - status (ENUM)
+    - datahora
+    - descricao
+
+- passageiros
+    - cod_passageiro (PK)
+    - nome
+    - cpf
+    - data_nascimento
+    - nacionalidade
+
+- passageiro_voo
+    - cod_passageiro (FK)
+    - cod_voo (FK)
+    - assento
+    - datahora_checkin
+    - status (ENUM: comprado, realizou_checkin, embarcou, no_show, cancelado)
+    - PK: (cod_passageiro, cod_voo)
+
+- bagagem
+    - etiqueta (PK)
+    - cod_passageiro (FK)
+    - cod_voo (FK)
+    - peso
+    - status (registrada, despachada, entregue, extraviada)
+    - datahora_registro
+
+- manutencao_aeronave
+    - cod_manutencao (PK)
+    - cod_aeronave (FK)
+    - data_inicio
+    - data_fim
+    - tipo_manutencao
+    - descricao
+    - duracao_dias
+
+Observações adicionais:
+- A tabela status_aeronave e a tabela status_voo são históricas, permitindo consultar o histórico e a evolução do estado operacional das aeronaves e dos voos.
+- A tabela passageiro_voo substitui a relação direta de passageiro com voo em uma única coluna, pois cada passageiro pode ter vários voos e cada voo pode ter vários passageiros, além de dados específicos do embarque, assento e check-in.
+- A tabela bagagem está associada ao passageiro e ao voo para registrar o despacho e o histórico de cada bagagem durante a operação.
+- A tabela manutencao_aeronave é necessária para atender aos requisitos relacionados a manutenção, média de dias de manutenção e aeronaves acima da média dos últimos 12 meses.
+
