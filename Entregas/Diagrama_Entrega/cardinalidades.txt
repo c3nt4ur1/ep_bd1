@@ -1,0 +1,38 @@
+Aeronave (possui) Modelo
+Um modelo pode não ter nenhuma aeronave cadastrada ou pode ter várias (0,N)
+Uma aeronave deve pertencer a exatamente um modelo (1,1)
+
+Aeronave (requer) Manutenção
+Uma aeronave pode nunca ter passado por manutenção (0,N)
+Cada registro de manutenção pertence a exatamente uma aeronave (1,1)
+
+Aeronave (possui status) Status 
+Uma Aeronave possui pelo menos um status e até N históricos de status. (1,N)
+Cada Status de Aeronave possui apenas uma Aeronave correspondente. (1,1)
+
+
+Aeronave (realiza) Voo
+Uma aeronave pode estar cadastrada e ainda não ter realizado nenhum voo (0,N)
+Um voo deve ter uma aeronave atribuída (1,1)
+
+Aeroporto (origem) Voo
+Um aeroporto pode nunca ser origem de um voo e pode ser origem de vários (0,N)
+Todo voo possui exatamente um aeroporto de origem (1,1)
+
+Aeroporto (destino) Voo
+Um aeroporto pode nunca ser destino de um voo e pode ser destino de vários (0,N)
+Todo voo possui exatamente um aeroporto de destino (1,1)
+
+Voo (possui) Status 
+Um Voo possui pelo menos um status e até N registros de status. (1,N)
+Cada Status do Voo poussi apenas um Voo correspondente. (1,1) 
+
+Passageiro (despacha) bagagem
+Um passageiro pode não despachar nenhuma bagagem ou várias (0,N)
+Uma bagagem, por sua vez, está associada a um único passageiro (1,1)
+
+Passageiro (embarca) Voo
+Um passageiro pode não estar asscoaido a nenhum voo e pode estar assocaido a vários.
+Um voo pode ter nenhum ou vários passageiros.
+
+
