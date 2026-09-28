@@ -1,3 +1,37 @@
+# Entrega 1 - BD 1 - Reentrega
+
+1) Participantes:
+Gabriel Manhas Vieira - 16867240
+Adriano Naime Bonin - 16851013
+Erick Belleza Spina - 16984999
+Lucas de Jesus Carvalho - 15591300
+
+2) Descrição do minimundo (domínio) escolhido:
+O dominio escolhido foi o sistema de banco de dados de uma companhia aerea. O sistema deve ser capaz de fazer
+o gerenciamento dos voos, passageiros, bagagens, aeroportos e aeronaves, sem levar em conta a parte comercial
+de venda para o cliente final. Dessa forma, uma série de eventos ocorrem para a realização da atividade regular de uma companhia.
+
+3) Requisitos funcionais:
+- Consultar voos programados para uma data, rota (origem-destino) ou aeroporto
+- Consultar partidas e chegadas de um aeroporto
+- Verificar disponibilidade/programaçao de uma aeronave
+- Modificar aeronave atribuida a uma operação de voo
+- Controlar status operacional de um voo
+- Registrar horario de decolagem, pouso, embarque
+- Consultar passageiros, assentos e ocupação de um voo
+- Cancelar voo
+- Colocar/Liberar aeronave em manutenção/operação
+- Consultar histórico/planejamento de uma aeronave
+- Consultar passageiros de um voo
+- Consultar historico de voos de um passageiro
+- Realizar check in de um passageiro (incluindo atribuição de assento)
+- Registrar despacho de bagagem (emitindo etiqueta e comprovação de despacho)
+- Consultar ocupação em voos, agrupados por rota e/ou por modelo de aeronave usada, em um intervalo de datas
+- Gerar ranking dos X aeroportos com maior número de voos atrasados (acima de Y minutos) e/ou cancelados, em um intervalo de datas
+- Encontrar a média de tempo de manutenção (em dias) por tipo de aeronave
+- Identificar aeronaves que excedam a média de dias de manutenção no último ano
+
+
 # Entrega 2
 
 ### Enunciado
