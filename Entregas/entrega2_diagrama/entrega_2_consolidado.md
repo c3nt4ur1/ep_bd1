@@ -100,3 +100,4 @@ bagagem
     datahora_registro: DATETIME, obrigatório
 
 ```
+![Diagrama EER](./Diagrama_EER.jpg)
