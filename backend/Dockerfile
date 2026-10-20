@@ -12,6 +12,10 @@ FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /build/target/backend-1.0-SNAPSHOT.jar app.jar
 
 ENV SERVER_ADDRESS=0.0.0.0

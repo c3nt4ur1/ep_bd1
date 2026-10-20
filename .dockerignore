@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+.vscode
+backend/target
+frontend/node_modules
+frontend/dist
+setup/.venv
+Entregas
+Docs

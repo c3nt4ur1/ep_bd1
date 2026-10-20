@@ -6,7 +6,8 @@ Projeto do exercício-programa de Banco de Dados 1.
 
 - `queries/`: scripts SQL do banco.
 - `setup/`: scripts Python para preparar o banco PostgreSQL.
-- `backend/`: servidor Java com Spring Boot e front-end estático.
+- `backend/`: servidor Java com Spring Boot.
+- `frontend/`: aplicação web React + TypeScript para operações aéreas.
 
 ## Configuração
 
@@ -63,3 +64,43 @@ O valor de `POSTGRE_HOST` deve ser preenchido com o host da instância do Supaba
 ## Servidor
 
 Consulte [backend/README.md](backend/README.md) para instruções de execução, endpoints e detalhes da aplicação.
+
+## Front-end
+
+O painel web usa Vite, React e TypeScript. Com Node.js instalado, execute:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+O servidor de desenvolvimento encaminha as chamadas `/api` para `http://localhost:8085`. Inicie o backend antes de usar as consultas e o indicador de saúde da API.
+
+## Executar tudo com Docker Compose
+
+Com Docker Desktop instalado e um arquivo `.env` preenchido na raiz do projeto:
+
+```powershell
+docker compose up --build
+```
+
+O painel ficará disponível em `http://localhost`. O Nginx do front-end é o único
+serviço exposto publicamente na porta 80. As chamadas `/api` são encaminhadas
+internamente para o backend pela rede do Compose. O backend também fica disponível
+no host somente em `127.0.0.1:8085` (ou na porta definida por `BACKEND_PORT`).
+
+O backend precisa conseguir acessar o PostgreSQL antes de ficar saudável. A
+variável `POSTGRE_CONNECTION_STRING` é usada como a fonte principal de
+configuração: informe nela a string completa aceita pelo seu banco. O sistema
+não exige uma variável de senha separada. Quando `POSTGRE_HOST`,
+`POSTGRE_PORT` ou `POSTGRE_DATABASE` também estão definidos, esses valores do
+`.env` têm prioridade para o destino da conexão; isso permite usar o host
+pooler fornecido pelo ambiente mesmo que a string contenha um host alternativo.
+
+Para executar em segundo plano e encerrar os containers:
+
+```powershell
+docker compose up --build -d
+docker compose down
+```

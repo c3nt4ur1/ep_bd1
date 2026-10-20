@@ -46,6 +46,11 @@ Para interromper o servidor, pressione `Ctrl+C` no terminal que está executando
 
 ## Executar com Docker
 
+O modo recomendado para executar o sistema completo é usar
+[Docker Compose](../README.md#executar-tudo-com-docker-compose) a partir da raiz.
+
+Para executar somente o backend:
+
 A partir do diretório `backend/`:
 
 ```powershell
