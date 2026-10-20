@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Flight database</title>
+    <style>
+        :root { color-scheme: light; font-family: Georgia, serif; }
+        body { margin: 0; background: #eef1f2; color: #17252a; }
+        main { max-width: 1100px; margin: 0 auto; padding: 48px 24px; }
+        h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 4rem); }
+        p { color: #536267; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 32px; }
+        section { background: white; border-top: 4px solid #e07a5f; padding: 20px; box-shadow: 0 8px 24px #17252a14; }
+        h2 { margin-top: 0; font-size: 1.25rem; }
+        pre { overflow: auto; max-height: 240px; font: 0.8rem/1.5 Consolas, monospace; }
+        .error { color: #a33b2e; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Flight database</h1>
+    <p>Live data from the Spring Boot API.</p>
+    <div id="tables" class="grid"></div>
+</main>
+<script>
+    const resources = ['aircraft', 'flights', 'passengers', 'seats'];
+    const tables = document.querySelector('#tables');
+    resources.forEach(async resource => {
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${resource}</h2><pre>Loading...</pre>`;
+        tables.append(section);
+        try {
+            const response = await fetch(`/api/${resource}`);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            section.querySelector('pre').textContent = JSON.stringify(await response.json(), null, 2);
+        } catch (error) {
+            section.querySelector('pre').className = 'error';
+            section.querySelector('pre').textContent = error.message;
+        }
+    });
+</script>
+</body>
+</html>
