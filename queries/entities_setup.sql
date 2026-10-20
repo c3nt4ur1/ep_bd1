@@ -1,57 +1,118 @@
-CREATE TABLE aircraft(
-    registration VARCHAR(10) NOT NULL PRIMARY KEY,
-    model VARCHAR(4) NOT NULL, --IATA model codes (e.g. B789),
-    seats INTEGER NOT NULL CHECK (seats > 0)
+CREATE TABLE aeroportos (
+    cod_icao CHAR(4) PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    cidade VARCHAR(100) NOT NULL,
+    pais VARCHAR(100) NOT NULL,
+    latitude DECIMAL(9, 6) NOT NULL,
+    longitude DECIMAL(9, 6) NOT NULL,
+    altitude INTEGER
 );
 
-CREATE TABLE flight(
-
-    flight_number INTEGER NOT NULL CHECK (flight_number > 0),
-    departure_date DATE NOT NULL,
-    aircraft_registration VARCHAR(10) NOT NULL REFERENCES aircraft(registration),
-    origin VARCHAR(4) NOT NULL, --Using ICAO codes (4 chars) e.g. SBGR for Guarulhos
-    destination VARCHAR(4) NOT NULL,
-    PRIMARY KEY(flight_number, departure_date)
-
-    /*
-     * Max seats and occupied seats will be derived from the aircraft and the seatmap respectivelly
-     */
-
+CREATE TABLE modelo_aeronave (
+    cod_modelo_aeronave INTEGER PRIMARY KEY,
+    fabricante VARCHAR(100) NOT NULL,
+    modelo VARCHAR(100) NOT NULL,
+    qtd_assentos INTEGER NOT NULL CHECK (qtd_assentos > 0),
+    capacidade_carga DECIMAL(10, 2) NOT NULL CHECK (capacidade_carga >= 0),
+    autonomia_km INTEGER NOT NULL CHECK (autonomia_km > 0)
 );
 
-CREATE TABLE passenger (
-
-    passenger_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    first_name VARCHAR(100) NOT NULL,
-    last_name VARCHAR(100) NOT NULL,
-    date_of_birth DATE NOT NULL,
-    document_number VARCHAR(50) UNIQUE NOT NULL,
-    document_issuing_country VARCHAR(3), -- Using ICAO country codes
-    nationality VARCHAR(3),
-    email VARCHAR(255),
-    phone VARCHAR(30)
-
+CREATE TABLE aeronaves (
+    cod_aeronave INTEGER PRIMARY KEY,
+    cod_modelo_aeronave INTEGER NOT NULL
+        REFERENCES modelo_aeronave (cod_modelo_aeronave),
+    ano_fabricacao INTEGER NOT NULL,
+    observacoes VARCHAR(500)
 );
 
-CREATE TABLE seats (
-    flight_number INTEGER NOT NULL,
-    departure_date DATE NOT NULL,
-
-    row_number INTEGER NOT NULL,
-    seat_letter CHAR(1) NOT NULL,
-
-    passenger_id INTEGER REFERENCES passenger(passenger_id),
-    seat_type INTEGER NOT NULL,
-
-    PRIMARY KEY (
-        flight_number,
-        departure_date,
-        row_number,
-        seat_letter
+CREATE TABLE status_aeronave (
+    cod_status_aeronave INTEGER PRIMARY KEY,
+    cod_aeronave INTEGER NOT NULL
+        REFERENCES aeronaves (cod_aeronave),
+    status VARCHAR(20) NOT NULL CHECK (
+        status IN (
+            'em_operacao',
+            'em_manutencao',
+            'indisponivel',
+            'fora_de_servico'
+        )
     ),
-
-    UNIQUE (flight_number, departure_date, passenger_id),
-
-    FOREIGN KEY (flight_number,departure_date) REFERENCES flight (flight_number, departure_date)
+    datahora TIMESTAMP NOT NULL
 );
 
+CREATE TABLE manutencao_aeronave (
+    cod_manutencao INTEGER PRIMARY KEY,
+    cod_aeronave INTEGER NOT NULL
+        REFERENCES aeronaves (cod_aeronave),
+    data_inicio TIMESTAMP NOT NULL,
+    data_fim TIMESTAMP,
+    tipo_manutencao VARCHAR(100) NOT NULL,
+    descricao VARCHAR(500),
+    duracao_dias INTEGER CHECK (duracao_dias >= 0)
+);
+
+CREATE TABLE voo (
+    cod_voo INTEGER PRIMARY KEY,
+    cod_aeronave INTEGER NOT NULL
+        REFERENCES aeronaves (cod_aeronave),
+    cod_aeroporto_origem CHAR(4) NOT NULL
+        REFERENCES aeroportos (cod_icao),
+    cod_aeroporto_destino CHAR(4) NOT NULL
+        REFERENCES aeroportos (cod_icao),
+    datahora_estimado_partida TIMESTAMP NOT NULL,
+    datahora_estimado_chegada TIMESTAMP NOT NULL,
+    datahora_partida TIMESTAMP,
+    datahora_chegada TIMESTAMP,
+    observacoes VARCHAR(500)
+);
+
+CREATE TABLE status_voo (
+    cod_status_voo INTEGER PRIMARY KEY,
+    cod_voo INTEGER NOT NULL
+        REFERENCES voo (cod_voo),
+    status VARCHAR(30) NOT NULL CHECK (
+        status IN ('programado', 'atrasado', 'cancelado', 'em_voo', 'concluido')
+    ),
+    datahora TIMESTAMP NOT NULL,
+    descricao VARCHAR(500)
+);
+
+CREATE TABLE passageiros (
+    cod_passageiro INTEGER PRIMARY KEY,
+    nome VARCHAR(150) NOT NULL,
+    cpf CHAR(11) NOT NULL UNIQUE,
+    data_nascimento DATE NOT NULL,
+    nacionalidade VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE passageiro_voo (
+    cod_passageiro INTEGER NOT NULL
+        REFERENCES passageiros (cod_passageiro),
+    cod_voo INTEGER NOT NULL
+        REFERENCES voo (cod_voo),
+    assento VARCHAR(10),
+    datahora_checkin TIMESTAMP,
+    status VARCHAR(30) NOT NULL CHECK (
+        status IN (
+            'comprado',
+            'realizou_checkin',
+            'embarcou',
+            'no_show',
+            'cancelado'
+        )
+    ),
+    PRIMARY KEY (cod_passageiro, cod_voo)
+);
+
+CREATE TABLE bagagem (
+    etiqueta VARCHAR(50) PRIMARY KEY,
+    cod_passageiro INTEGER NOT NULL
+        REFERENCES passageiros (cod_passageiro),
+    cod_voo INTEGER NOT NULL
+        REFERENCES voo (cod_voo),
+    peso DECIMAL(6, 2) NOT NULL CHECK (peso > 0),
+    status VARCHAR(30) NOT NULL CHECK (
+        status IN ('registrada', 'despachada', 'entregue', 'extraviada')
+    ),
+    datahora_registro TIMESTAMP NOT NULL
+);
