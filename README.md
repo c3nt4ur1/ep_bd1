@@ -6,7 +6,7 @@ Projeto do exercício-programa de Banco de Dados 1.
 
 - `queries/`: scripts SQL do banco.
 - `setup/`: scripts Python para preparar o banco PostgreSQL.
-- `server/`: servidor Java com Javalin e front-end estático.
+- `backend/`: servidor Java com Spring Boot e front-end estático.
 
 ## Configuração
 
@@ -62,4 +62,4 @@ O valor de `POSTGRE_HOST` deve ser preenchido com o host da instância do Supaba
 
 ## Servidor
 
-Consulte [server/README.md](server/README.md) para instruções de execução, endpoints e detalhes da aplicação.
+Consulte [backend/README.md](backend/README.md) para instruções de execução, endpoints e detalhes da aplicação.
