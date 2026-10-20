@@ -82,7 +82,7 @@ O servidor de desenvolvimento encaminha as chamadas `/api` para `http://localhos
 Com Docker Desktop instalado e um arquivo `.env` preenchido na raiz do projeto:
 
 ```powershell
-docker compose up --build
+docker compose up --build -d
 ```
 
 O painel ficará disponível em `http://localhost`. O Nginx do front-end é o único
