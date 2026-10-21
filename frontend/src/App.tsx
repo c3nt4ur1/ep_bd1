@@ -1,21 +1,9 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
-type Operation = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
-type QueryResponse = { message?: string; data?: string };
-
-const tables = [
-  { name: 'voo', label: 'Voos', icon: '✈', description: 'Rotas e horários operacionais' },
-  { name: 'aeronaves', label: 'Aeronaves', icon: '◈', description: 'Frota e manutenção' },
-  { name: 'passageiros', label: 'Passageiros', icon: '◉', description: 'Cadastro e embarques' },
-  { name: 'aeroportos', label: 'Aeroportos', icon: '⌖', description: 'Destinos e localidades' },
-  { name: 'bagagem', label: 'Bagagens', icon: '▣', description: 'Despacho e rastreamento' },
-  { name: 'status_voo', label: 'Status de voo', icon: '◌', description: 'Acompanhamento em tempo real' },
-];
+type QueryResponse = { message?: string; data?: unknown };
 
 const presets = [
-  { title: 'Voos programados', table: 'voo', where: { datahora_partida: null }, columns: ['cod_voo', 'cod_aeronave', 'cod_aeroporto_origem', 'cod_aeroporto_destino', 'datahora_estimado_partida'] },
-  { title: 'Últimos passageiros', table: 'passageiros', where: {}, columns: ['cod_passageiro', 'nome', 'nacionalidade'] },
-  { title: 'Status da frota', table: 'status_aeronave', where: { status: 'em_operacao' }, columns: ['cod_aeronave', 'status', 'datahora'] },
+  { title: 'Buscar usuário', query: 'getUser', parameters: ['Maria da Silva'], icon: '◉' },
 ];
 
 async function callApi(path: string, options?: RequestInit): Promise<QueryResponse> {
@@ -32,11 +20,8 @@ function Icon({ children }: { children: string }) {
 export default function App() {
   const [active, setActive] = useState('Visão geral');
   const [health, setHealth] = useState<'checking' | 'online' | 'offline'>('checking');
-  const [operation, setOperation] = useState<Operation>('SELECT');
-  const [table, setTable] = useState('voo');
-  const [columns, setColumns] = useState('');
-  const [values, setValues] = useState('{}');
-  const [where, setWhere] = useState('{}');
+  const [query, setQuery] = useState('getUser');
+  const [parameters, setParameters] = useState('["Maria da Silva"]');
   const [result, setResult] = useState<QueryResponse | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,14 +32,10 @@ export default function App() {
       .catch(() => setHealth('offline'));
   }, []);
 
-  const selectedTable = useMemo(() => tables.find((item) => item.name === table) ?? tables[0], [table]);
-
   function applyPreset(preset: typeof presets[number]) {
     setActive('Consultas');
-    setOperation('SELECT');
-    setTable(preset.table);
-    setColumns(preset.columns.join(', '));
-    setWhere(JSON.stringify(preset.where, null, 2));
+    setQuery(preset.query);
+    setParameters(JSON.stringify(preset.parameters, null, 2));
     setResult(null);
     setError('');
   }
@@ -65,14 +46,13 @@ export default function App() {
     setError('');
     setResult(null);
     try {
-      const parsedWhere = JSON.parse(where || '{}') as Record<string, unknown>;
-      const parsedValues = JSON.parse(values || '{}') as Record<string, unknown>;
+      const parsedParameters = JSON.parse(parameters || '[]');
+      if (!Array.isArray(parsedParameters)) {
+        throw new Error('Os parâmetros devem ser um array JSON.');
+      }
       const body = {
-        operation,
-        table,
-        columns: columns.split(',').map((column) => column.trim()).filter(Boolean),
-        ...(operation === 'SELECT' || operation === 'UPDATE' || operation === 'DELETE' ? { where: parsedWhere } : {}),
-        ...(operation === 'INSERT' || operation === 'UPDATE' ? { values: parsedValues } : {}),
+        query: query.trim(),
+        parameters: parsedParameters,
       };
       setResult(await callApi('/api/query', { method: 'POST', body: JSON.stringify(body) }));
     } catch (requestError) {
@@ -118,11 +98,11 @@ export default function App() {
           </section>
 
           <section className="lower-grid">
-            <article className="panel"><div className="panel-heading"><div><h2>Consultas rápidas</h2><p>Acesse os dados mais usados</p></div><button className="text-button" onClick={() => setActive('Consultas')}>Ver todas →</button></div><div className="quick-list">{presets.map((preset, index) => <button className="quick-item" key={preset.title} onClick={() => applyPreset(preset)}><span className={`quick-icon q${index}`}>{['✈', '◉', '◈'][index]}</span><span><b>{preset.title}</b><small>Consultar tabela {preset.table}</small></span><span className="arrow">→</span></button>)}</div></article>
+            <article className="panel"><div className="panel-heading"><div><h2>Consultas rápidas</h2><p>Acesse os arquivos SQL cadastrados</p></div><button className="text-button" onClick={() => setActive('Consultas')}>Ver todas →</button></div><div className="quick-list">{presets.map((preset, index) => <button className="quick-item" key={preset.title} onClick={() => applyPreset(preset)}><span className={`quick-icon q${index}`}>{preset.icon}</span><span><b>{preset.title}</b><small>Consulta {preset.query}</small></span><span className="arrow">→</span></button>)}</div></article>
             <article className="panel"><div className="panel-heading"><div><h2>Atividade recente</h2><p>Últimas atualizações do sistema</p></div><button className="text-button">Histórico →</button></div><div className="timeline"><div><span className="timeline-icon green-bg">✓</span><p><b>Voo 2847</b> concluído com sucesso<small>Há 12 minutos · GRU → REC</small></p></div><div><span className="timeline-icon orange-bg">!</span><p><b>Aeronave PT-XZA</b> enviada para manutenção<small>Há 38 minutos · Hangar 02</small></p></div><div><span className="timeline-icon blue-bg">◉</span><p><b>Check-in encerrado</b> para o voo 3190<small>Há 1 hora · 182 passageiros</small></p></div></div></article>
           </section>
 
-          <section className="panel query-panel" id="query-builder"><div className="panel-heading"><div><h2>Construtor de consultas</h2><p>Envie uma operação diretamente para o backend PostgreSQL.</p></div><span className="endpoint">POST /api/query</span></div><form onSubmit={submit}><div className="form-grid"><label>Operação<select value={operation} onChange={(event) => setOperation(event.target.value as Operation)}>{(['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as Operation[]).map((item) => <option key={item}>{item}</option>)}</select></label><label>Tabela<select value={table} onChange={(event) => setTable(event.target.value)}>{tables.map((item) => <option key={item.name} value={item.name}>{item.label} ({item.name})</option>)}</select></label><label className="wide">Colunas <span>(separadas por vírgula)</span><input value={columns} onChange={(event) => setColumns(event.target.value)} placeholder="cod_voo, datahora_partida, observacoes" disabled={operation !== 'SELECT'} /></label><label>Condições <span>(JSON)</span><textarea value={where} onChange={(event) => setWhere(event.target.value)} rows={4} placeholder='{"status": "programado"}' disabled={operation === 'INSERT'} /></label><label>Valores <span>(JSON)</span><textarea value={values} onChange={(event) => setValues(event.target.value)} rows={4} placeholder='{"status": "concluido"}' disabled={operation === 'SELECT' || operation === 'DELETE'} /></label></div><div className="form-footer"><span className="selected-hint"><Icon>{selectedTable.icon}</Icon> Consultando <b>{selectedTable.label}</b> <small>· {selectedTable.description}</small></span><button className="primary-button" disabled={loading}>{loading ? 'Enviando…' : 'Executar consulta  →'}</button></div></form>{error && <div className="message error">⚠ {error}</div>}{result && <div className="result"><div><b>{result.message || 'Resposta do backend'}</b><small>Consulta processada com sucesso</small></div><code>{result.data || 'Sem dados retornados.'}</code></div>}</section>
+          <section className="panel query-panel" id="query-builder"><div className="panel-heading"><div><h2>Executar consulta</h2><p>Escolha um arquivo SQL cadastrado e informe seus parâmetros.</p></div><span className="endpoint">POST /api/query</span></div><form onSubmit={submit}><div className="form-grid"><label>Consulta<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="getUser" required /></label><label className="wide">Parâmetros <span>(array JSON, na ordem dos ?)</span><textarea value={parameters} onChange={(event) => setParameters(event.target.value)} rows={4} placeholder='["Maria da Silva"]' /></label></div><div className="form-footer"><span className="selected-hint"><Icon>⌕</Icon> Consultando <b>{query || 'nenhuma consulta'}</b> <small>· SQL controlado pelo backend</small></span><button className="primary-button" disabled={loading}>{loading ? 'Enviando…' : 'Executar consulta  →'}</button></div></form>{error && <div className="message error">⚠ {error}</div>}{result && <div className="result"><div><b>{result.message || 'Resposta do backend'}</b><small>Consulta processada com sucesso</small></div><code>{result.data === undefined ? 'Sem dados retornados.' : JSON.stringify(result.data, null, 2)}</code></div>}</section>
         </div>
       </main>
     </div>
