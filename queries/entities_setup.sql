@@ -52,7 +52,7 @@ CREATE TABLE manutencao_aeronave (
 );
 
 CREATE TABLE voo (
-    cod_voo INTEGER PRIMARY KEY,
+    cod_voo INTEGER,
     cod_aeronave INTEGER NOT NULL
         REFERENCES aeronaves (cod_aeronave),
     cod_aeroporto_origem CHAR(4) NOT NULL
@@ -63,18 +63,22 @@ CREATE TABLE voo (
     datahora_estimado_chegada TIMESTAMP NOT NULL,
     datahora_partida TIMESTAMP,
     datahora_chegada TIMESTAMP,
-    observacoes VARCHAR(500)
+    observacoes VARCHAR(500),
+    PRIMARY KEY(cod_voo, datahora_estimado_partida)
 );
 
 CREATE TABLE status_voo (
     cod_status_voo INTEGER PRIMARY KEY,
     cod_voo INTEGER NOT NULL
-        REFERENCES voo (cod_voo),
+        ,
+    datahora_estimado_partida TIMESTAMP NOT NULL,
     status VARCHAR(30) NOT NULL CHECK (
         status IN ('programado', 'atrasado', 'cancelado', 'em_voo', 'concluido')
     ),
     datahora TIMESTAMP NOT NULL,
-    descricao VARCHAR(500)
+    descricao VARCHAR(500),
+    FOREIGN KEY (cod_voo, datahora_estimado_partida)
+        REFERENCES voo (cod_voo, datahora_estimado_partida)
 );
 
 CREATE TABLE passageiros (
@@ -89,7 +93,8 @@ CREATE TABLE passageiro_voo (
     cod_passageiro INTEGER NOT NULL
         REFERENCES passageiros (cod_passageiro),
     cod_voo INTEGER NOT NULL
-        REFERENCES voo (cod_voo),
+        ,
+    datahora_estimado_partida TIMESTAMP NOT NULL,
     assento VARCHAR(10),
     datahora_checkin TIMESTAMP,
     status VARCHAR(30) NOT NULL CHECK (
@@ -101,7 +106,9 @@ CREATE TABLE passageiro_voo (
             'cancelado'
         )
     ),
-    PRIMARY KEY (cod_passageiro, cod_voo)
+    PRIMARY KEY (cod_passageiro, cod_voo, datahora_estimado_partida),
+    FOREIGN KEY (cod_voo, datahora_estimado_partida)
+        REFERENCES voo (cod_voo, datahora_estimado_partida)
 );
 
 CREATE TABLE bagagem (
@@ -109,10 +116,13 @@ CREATE TABLE bagagem (
     cod_passageiro INTEGER NOT NULL
         REFERENCES passageiros (cod_passageiro),
     cod_voo INTEGER NOT NULL
-        REFERENCES voo (cod_voo),
+        ,
+    datahora_estimado_partida TIMESTAMP NOT NULL,
     peso DECIMAL(6, 2) NOT NULL CHECK (peso > 0),
     status VARCHAR(30) NOT NULL CHECK (
         status IN ('registrada', 'despachada', 'entregue', 'extraviada')
     ),
-    datahora_registro TIMESTAMP NOT NULL
+    datahora_registro TIMESTAMP NOT NULL,
+    FOREIGN KEY (cod_voo, datahora_estimado_partida)
+        REFERENCES voo (cod_voo, datahora_estimado_partida)
 );
