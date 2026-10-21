@@ -1,0 +1,1 @@
+SELECT nome FROM passageiros WHERE (nome = ?) 

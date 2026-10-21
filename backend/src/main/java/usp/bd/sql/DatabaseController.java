@@ -5,12 +5,15 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import java.util.List;
+import java.util.Map;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 public class DatabaseController {
 
@@ -111,21 +114,32 @@ public class DatabaseController {
     }
 
 
-    public ResultSet runQuery(String query) throws InvalidQueryException{
-
-        if(QueryValidator.authorizeQuery(query)){
-            try{
-                PreparedStatement preparedQuery = databaseConnection.prepareStatement(query);
-                return preparedQuery.executeQuery();
-            }catch(SQLException e){
-                e.printStackTrace();
-            }
-        }else{
+    public List<Map<String, Object>> runQuery(String query, List<Object> parameters)
+            throws InvalidQueryException {
+        if (!QueryValidator.authorizeQuery(query)) {
             throw new InvalidQueryException("The query was rejected by the query validator.");
         }
 
-        return null;
+        try (PreparedStatement preparedQuery = databaseConnection.prepareStatement(query)) {
+            for (int index = 0; index < parameters.size(); index++) {
+                preparedQuery.setObject(index + 1, parameters.get(index));
+            }
 
+            try (ResultSet result = preparedQuery.executeQuery()) {
+                List<Map<String, Object>> rows = new ArrayList<>();
+                int columnCount = result.getMetaData().getColumnCount();
+                while (result.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    for (int column = 1; column <= columnCount; column++) {
+                        row.put(result.getMetaData().getColumnLabel(column), result.getObject(column));
+                    }
+                    rows.add(row);
+                }
+                return rows;
+            }
+        } catch (SQLException error) {
+            throw new InvalidQueryException("Could not execute query.", error);
+        }
     }
 
     private String configurationValue(String... names) {

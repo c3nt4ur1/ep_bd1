@@ -87,12 +87,22 @@ Resposta esperada:
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | `GET` | `/api/health` | Verifica se o servidor está ativo. |
-| `GET` | `/api/aircraft` | Lista aeronaves. |
-| `GET` | `/api/flights` | Lista voos. |
-| `GET` | `/api/passengers` | Lista passageiros. |
-| `GET` | `/api/seats` | Lista assentos e passageiros associados. |
+| `POST` | `/api/query` | Executa uma consulta SQL cadastrada em `src/main/resources/queries`. |
 
-As rotas de dados retornam JSON e executam consultas somente leitura no PostgreSQL. Erros de consulta retornam status HTTP `500`.
+O corpo de `/api/query` deve informar o nome da consulta, sem o caminho ou a extensão
+`.sql`, e os parâmetros na mesma ordem dos marcadores `?` da consulta:
+
+```json
+{
+  "query": "getUser",
+  "parameters": ["Maria da Silva"]
+}
+```
+
+A API nunca recebe SQL diretamente. O nome informado é validado e resolvido
+exclusivamente dentro de `src/main/resources/queries`; os parâmetros são enviados
+ao PostgreSQL por meio de uma consulta preparada. Erros de entrada retornam status
+HTTP `400`.
 
 ## Front-end
 

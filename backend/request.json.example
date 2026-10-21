@@ -1,26 +1,4 @@
 {
-    "operation": "SELECT",
-    "table": "voo",
-    "columns": [
-        "cod_voo",
-        "cod_aeronave",
-        "cod_aeroporto_origem",
-        "cod_aeroporto_destino",
-        "datahora_estimado_partida",
-        "datahora_estimado_chegada"
-    ],
-    "values": {},
-    "where": {
-        "cod_aeronave": 42
-    },
-    "groupBy": [],
-    "having": {},
-    "orderBy": [
-        {
-            "column": "datahora_estimado_partida",
-            "direction": "ASC"
-        }
-    ],
-    "limit": 50,
-    "offset": 0
+    "query": "getUser",
+    "parameters": ["Maria da Silva"]
 }
