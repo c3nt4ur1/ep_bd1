@@ -188,3 +188,5 @@ button { cursor: pointer; }
   .printable { position: absolute; top: 0; left: 0; width: 100%; border: 1px solid #000; background: #fff; }
   .no-print { display: none !important; }
 }
+.receipt-tag { font-size: 20px !important; letter-spacing: .5px; }
+.field-hint { margin: 8px 0 0; color: #c47a25; font-size: 11px; }

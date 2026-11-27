@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { errorMessage, runQuery } from '../api';
 import DataTable, { type Column } from '../components/DataTable';
 import { EmptyState, ErrorMessage, Loading } from '../components/Feedback';
+import Receipt, { type BaggageReceipt } from '../components/Receipt';
 import StatusBadge from '../components/StatusBadge';
 import { formatCpf, formatDate, formatShortDateTime, formatWeight } from '../format';
 import { useQuery } from '../hooks';
@@ -36,6 +37,19 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
   const profile = useQuery<PassengerProfileRow>('getPassengerInfo', [String(code)]);
   const passenger = profile.data[0];
   const flights = Array.isArray(passenger?.voos) ? passenger.voos : [];
+  const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
+  const [receiptError, setReceiptError] = useState('');
+
+  async function openReceipt(tag: string) {
+    setReceiptError('');
+    try {
+      const [found] = await runQuery<BaggageReceipt>('getBaggageReceipt', [tag]);
+      if (found) setReceipt(found);
+      else setReceiptError(`Comprovante da bagagem ${tag} não encontrado.`);
+    } catch (requestError) {
+      setReceiptError(errorMessage(requestError, 'Não foi possível carregar o comprovante.'));
+    }
+  }
 
   const columns: Column<PassengerFlight>[] = [
     { key: 'cod_voo', header: 'Voo', render: (flight) => <b>{flight.cod_voo}</b> },
@@ -51,9 +65,15 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
       render: (flight) => (flight.bagagens.length === 0 ? '—' : (
         <span className="tag-list">
           {flight.bagagens.map((bag) => (
-            <span key={bag.etiqueta} className="tag" title={`${formatWeight(bag.peso)} · ${bag.status}`}>
+            <button
+              type="button"
+              key={bag.etiqueta}
+              className="tag clickable-tag"
+              title="Ver comprovante"
+              onClick={(event) => { event.stopPropagation(); openReceipt(bag.etiqueta); }}
+            >
               {bag.etiqueta} <small>{formatWeight(bag.peso)}</small> <StatusBadge status={bag.status} />
-            </span>
+            </button>
           ))}
         </span>
       )),
@@ -79,6 +99,7 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
         </div>
       </section>
       <section className="profile-info">
+        <ErrorMessage message={receiptError} />
         <div className="profile-section-heading"><div><h3>Histórico de voos</h3><p>{flights.length} voo{flights.length === 1 ? '' : 's'} · clique num voo para abrir o detalhe</p></div><span className="endpoint">getPassengerInfo</span></div>
         <DataTable
           columns={columns}
@@ -89,6 +110,7 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
         />
       </section>
     </>}
+    {receipt && <Receipt receipt={receipt} onClose={() => setReceipt(null)} />}
   </div>;
 }
 

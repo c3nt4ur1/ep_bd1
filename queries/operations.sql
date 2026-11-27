@@ -468,3 +468,176 @@ BEGIN
       AND pv.datahora_estimado_partida = p_partida;
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF14: despacho de bagagem com etiqueta e comprovante
+-- ---------------------------------------------------------------------------
+
+-- Comprovante de uma bagagem (também usado para reimpressão).
+DROP FUNCTION IF EXISTS fn_comprovante_bagagem(VARCHAR);
+CREATE FUNCTION fn_comprovante_bagagem(p_etiqueta VARCHAR)
+RETURNS TABLE (
+    etiqueta                  VARCHAR,
+    cod_passageiro            INTEGER,
+    nome                      VARCHAR,
+    cpf_mascarado             VARCHAR,
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    origem                    VARCHAR,
+    destino                   VARCHAR,
+    assento                   VARCHAR,
+    peso                      NUMERIC,
+    status                    VARCHAR,
+    datahora_registro         TIMESTAMP,
+    total_bagagens            INTEGER
+)
+LANGUAGE sql STABLE AS $$
+    SELECT b.etiqueta::varchar,
+           ps.cod_passageiro,
+           ps.nome::varchar,
+           ('***.***.***-' || right(ps.cpf, 2))::varchar,
+           v.cod_voo,
+           v.datahora_estimado_partida,
+           v.cod_aeroporto_origem::varchar,
+           v.cod_aeroporto_destino::varchar,
+           pv.assento::varchar,
+           b.peso::numeric,
+           b.status::varchar,
+           b.datahora_registro,
+           (SELECT COUNT(*)
+            FROM bagagem b2
+            WHERE b2.cod_passageiro = b.cod_passageiro
+              AND b2.cod_voo = b.cod_voo
+              AND b2.datahora_estimado_partida = b.datahora_estimado_partida)::integer
+    FROM bagagem b
+    JOIN passageiros ps ON ps.cod_passageiro = b.cod_passageiro
+    JOIN voo v
+      ON v.cod_voo = b.cod_voo
+     AND v.datahora_estimado_partida = b.datahora_estimado_partida
+    LEFT JOIN passageiro_voo pv
+           ON pv.cod_passageiro = b.cod_passageiro
+          AND pv.cod_voo = b.cod_voo
+          AND pv.datahora_estimado_partida = b.datahora_estimado_partida
+    WHERE b.etiqueta = UPPER(TRIM(p_etiqueta))
+$$;
+
+-- Despacha uma bagagem do passageiro (com check-in feito) no voo, gera a etiqueta
+-- BAG-<passageiro>-<NN> (maior sufixo já usado pelo passageiro + 1) e devolve o
+-- comprovante.
+DROP FUNCTION IF EXISTS fn_despachar_bagagem(INTEGER, INTEGER, TIMESTAMP, NUMERIC);
+CREATE FUNCTION fn_despachar_bagagem(
+    p_cod_passageiro INTEGER,
+    p_cod_voo        INTEGER,
+    p_partida        TIMESTAMP,
+    p_peso           NUMERIC
+)
+RETURNS TABLE (
+    etiqueta                  VARCHAR,
+    cod_passageiro            INTEGER,
+    nome                      VARCHAR,
+    cpf_mascarado             VARCHAR,
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    origem                    VARCHAR,
+    destino                   VARCHAR,
+    assento                   VARCHAR,
+    peso                      NUMERIC,
+    status                    VARCHAR,
+    datahora_registro         TIMESTAMP,
+    total_bagagens            INTEGER
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    -- Regras numéricas (decisão 5 do README das specs).
+    c_peso_maximo     CONSTANT NUMERIC := 32;
+    c_verificar_carga CONSTANT BOOLEAN := true;
+    v_voo        voo%ROWTYPE;
+    v_status_voo VARCHAR;
+    v_reserva    passageiro_voo%ROWTYPE;
+    v_capacidade NUMERIC;
+    v_carga      NUMERIC;
+    v_sequencia  INTEGER;
+    v_etiqueta   VARCHAR;
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status_voo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    IF COALESCE(v_status_voo, 'programado') NOT IN ('programado', 'atrasado') THEN
+        RAISE EXCEPTION 'Despacho de bagagem indisponível: voo %.', fn_rotulo_status(v_status_voo) USING ERRCODE = 'P0001';
+    END IF;
+    IF v_voo.datahora_partida IS NOT NULL THEN
+        RAISE EXCEPTION 'Despacho de bagagem indisponível: o voo já decolou.' USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT * INTO v_reserva
+    FROM passageiro_voo pv
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Passageiro % não possui reserva no voo %.', p_cod_passageiro, p_cod_voo USING ERRCODE = 'P0001';
+    END IF;
+
+    CASE v_reserva.status
+        WHEN 'comprado' THEN
+            RAISE EXCEPTION 'Passageiro %: check-in necessário antes do despacho de bagagem.', p_cod_passageiro
+                USING ERRCODE = 'P0001';
+        WHEN 'embarcou' THEN
+            RAISE EXCEPTION 'Passageiro % já embarcou: não é possível despachar bagagem.', p_cod_passageiro
+                USING ERRCODE = 'P0001';
+        WHEN 'no_show' THEN
+            RAISE EXCEPTION 'Passageiro % foi marcado como no-show neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'cancelado' THEN
+            RAISE EXCEPTION 'A reserva do passageiro % neste voo está cancelada.', p_cod_passageiro USING ERRCODE = 'P0001';
+        ELSE
+            NULL;
+    END CASE;
+
+    IF p_peso IS NULL OR p_peso <= 0 OR p_peso > c_peso_maximo THEN
+        RAISE EXCEPTION 'Peso inválido: informe um valor maior que 0 e de até % kg.', c_peso_maximo USING ERRCODE = 'P0001';
+    END IF;
+
+    IF c_verificar_carga THEN
+        SELECT m.capacidade_carga INTO v_capacidade
+        FROM aeronaves a
+        JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+        WHERE a.cod_aeronave = v_voo.cod_aeronave;
+
+        SELECT COALESCE(SUM(b.peso), 0) INTO v_carga
+        FROM bagagem b
+        WHERE b.cod_voo = p_cod_voo AND b.datahora_estimado_partida = p_partida;
+
+        IF v_carga + p_peso > v_capacidade THEN
+            RAISE EXCEPTION 'Capacidade de carga do voo excedida (% kg despachados de % kg).', v_carga, v_capacidade
+                USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
+    -- Serializa a numeração das etiquetas do passageiro (que pode despachar em
+    -- outros voos ao mesmo tempo).
+    PERFORM 1 FROM passageiros ps WHERE ps.cod_passageiro = p_cod_passageiro FOR UPDATE;
+
+    SELECT COALESCE(MAX(CAST(substring(b.etiqueta FROM '^BAG-[0-9]+-([0-9]+)$') AS INTEGER)), 0) + 1
+    INTO v_sequencia
+    FROM bagagem b
+    WHERE b.etiqueta LIKE 'BAG-' || p_cod_passageiro || '-%';
+
+    v_etiqueta := 'BAG-' || p_cod_passageiro || '-'
+                  || lpad(v_sequencia::text, GREATEST(2, length(v_sequencia::text)), '0');
+
+    INSERT INTO bagagem (etiqueta, cod_passageiro, cod_voo, datahora_estimado_partida, peso, status, datahora_registro)
+    VALUES (v_etiqueta, p_cod_passageiro, p_cod_voo, p_partida, p_peso, 'despachada', LOCALTIMESTAMP(0));
+
+    RETURN QUERY SELECT * FROM fn_comprovante_bagagem(v_etiqueta);
+END;
+$$;

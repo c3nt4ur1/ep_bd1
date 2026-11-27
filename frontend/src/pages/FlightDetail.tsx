@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import BoardingPass, { type BoardingPassData } from '../components/BoardingPass';
 import DataTable, { type Column } from '../components/DataTable';
 import { EmptyState, ErrorMessage, Loading, SuccessMessage } from '../components/Feedback';
+import Receipt, { type BaggageReceipt } from '../components/Receipt';
 import SeatMap, { type Seat } from '../components/SeatMap';
 import StatusBadge from '../components/StatusBadge';
 import {
@@ -10,6 +11,7 @@ import {
 import { useQuery } from '../hooks';
 import type { FlightKey, Navigate } from '../navigation';
 import type { FlightInfo, FlightOccupancy, FlightPassenger, FlightStatusRecord } from '../types';
+import BaggageDialog from './BaggageDialog';
 import CheckInDialog from './CheckInDialog';
 
 type FlightDetailProps = {
@@ -49,6 +51,8 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const [notice, setNotice] = useState('');
   const [checkInFor, setCheckInFor] = useState<FlightPassenger | null>(null);
   const [boardingPass, setBoardingPass] = useState<BoardingPassData | null>(null);
+  const [baggageFor, setBaggageFor] = useState<FlightPassenger | null>(null);
+  const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
   /** Check-in, boarding and baggage are only possible before departure. */
   const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
 
@@ -66,6 +70,9 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
     return <span className="row-actions">
       {passenger.status === 'comprado' && (
         <button type="button" className="small-button" onClick={() => setCheckInFor(passenger)}>Check-in</button>
+      )}
+      {passenger.status === 'realizou_checkin' && (
+        <button type="button" className="small-button" onClick={() => setBaggageFor(passenger)}>Despachar bagagem</button>
       )}
     </span>;
   }
@@ -173,5 +180,17 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       }}
     />}
     {boardingPass && <BoardingPass pass={boardingPass} onClose={() => setBoardingPass(null)} />}
+    {baggageFor && <BaggageDialog
+      flight={flight}
+      passenger={baggageFor}
+      onClose={() => setBaggageFor(null)}
+      onDone={(dispatched) => {
+        setBaggageFor(null);
+        setReceipt(dispatched);
+        setNotice(`Bagagem ${dispatched.etiqueta} despachada para ${dispatched.nome}.`);
+        reloadAll();
+      }}
+    />}
+    {receipt && <Receipt receipt={receipt} onClose={() => setReceipt(null)} />}
   </div>;
 }
