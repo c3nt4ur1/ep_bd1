@@ -31,11 +31,32 @@ Windows
 <project_dir>/setup/.venv/Scripts/activate
 ```
 
-4. Execute o script de criação das tabelas - Deve ser realizado apenas uma vez:
+4. Instale as dependências e execute o script de preparação do banco:
 
 ```powershell
-python setup/run_entities_setup.py
+pip install -r setup/requirements.txt
+python setup/run_entities_setup.py --sample-data
 ```
+
+O script executa, em uma única transação e nesta ordem:
+
+| Ordem | Arquivo | Quando |
+| --- | --- | --- |
+| 1 | `queries/entities_setup.sql` | só se as tabelas ainda não existirem (ou após `--reset`) |
+| 2 | `queries/sample_data.sql` | só com `--sample-data` |
+| 3 | `queries/migrations.sql` | sempre: sequências de IDs, views de status atual, índices e restrições |
+| 4 | `queries/operations.sql` | sempre: funções PL/pgSQL usadas pelo backend |
+
+Opções:
+
+- `--sample-data`: carrega os dados de exemplo (linhas já existentes são mantidas).
+- `--reset`: apaga todas as tabelas, views e funções do projeto antes de recriá-las.
+  **Todos os dados são perdidos.** Pede confirmação; use `--yes` para pular a
+  pergunta (obrigatório fora de um terminal interativo).
+
+Todas as etapas são idempotentes: rodar o script duas vezes seguidas não gera erro
+nem duplica dados. Rode-o novamente sempre que `migrations.sql` ou
+`operations.sql` mudarem.
 
 O arquivo `.env` é ignorado pelo Git e não deve ser versionado.
 
