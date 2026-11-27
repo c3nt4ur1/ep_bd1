@@ -149,6 +149,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `listAircraft` | — | aeronaves com modelo, assentos e `status_atual` |
 | `listAircraftModels` | — | modelos de aeronave |
 | `getOccupancyReport` | início, fim, agrupamento (`rota`, `modelo`, `rota_modelo`) | voos, assentos ocupados/ofertados e taxa de ocupação por grupo (RF15) |
+| `getDelayRanking` | início, fim, atraso mínimo (min), critério (`atrasados`, `cancelados`, `ambos`), limite | ranking dos aeroportos de origem com mais ocorrências, com empates (RF16) |
 | `getDashboardSummary` | data | resumo do dia: voos por status, atrasos/cancelamentos, frota por status, passageiros |
 | `getHourlyMovements` | data | partidas e chegadas previstas por hora (0–23) |
 | `getRecentActivity` | limite | últimas mudanças de status de voos e aeronaves |

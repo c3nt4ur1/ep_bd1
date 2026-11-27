@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from 'react';
 import type { PageProps } from '../navigation';
+import DelayRanking from './reports/DelayRanking';
 import OccupancyReport from './reports/OccupancyReport';
 
 type ReportTab = {
@@ -17,6 +18,13 @@ const TABS: ReportTab[] = [
     description: 'Taxa de ocupação agrupada por rota e/ou modelo de aeronave num intervalo de datas.',
     query: 'getOccupancyReport',
     component: OccupancyReport,
+  },
+  {
+    id: 'delays',
+    label: 'Ranking de atrasos',
+    description: 'Aeroportos com mais atrasos acima de um limite e/ou cancelamentos num intervalo de datas.',
+    query: 'getDelayRanking',
+    component: DelayRanking,
   },
 ];
 
