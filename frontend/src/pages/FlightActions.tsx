@@ -6,9 +6,10 @@ import StatusBadge from '../components/StatusBadge';
 import { FLIGHT_STATUS, formatDateTime, fromDateTimeInput, nowInputValue } from '../format';
 import type { FlightKey } from '../navigation';
 import type { FlightInfo } from '../types';
+import ChangeAircraftDialog from './ChangeAircraftDialog';
 
 type FlightEvent = 'embarque' | 'decolagem' | 'pouso';
-type Dialog = FlightEvent | 'cancel' | 'status' | null;
+type Dialog = FlightEvent | 'cancel' | 'status' | 'aircraft' | null;
 
 /** Allowed transitions of the flight state machine (same rules as fn_transicao_voo_permitida). */
 const TRANSITIONS: Record<string, string[]> = {
@@ -109,6 +110,10 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
         title={status === 'em_voo' ? undefined : 'Disponível para voos em voo.'}>
         ↘ Registrar pouso
       </button>
+      <button className="secondary-button" onClick={() => open('aircraft')} disabled={!beforeDeparture}
+        title={beforeDeparture ? undefined : 'Só voos programados ou atrasados podem trocar de aeronave.'}>
+        ⇄ Trocar aeronave
+      </button>
       <button
         className="secondary-button danger-outline"
         onClick={() => open('cancel')}
@@ -144,6 +149,16 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
       {nextStatus === 'concluido' && <p className="field-hint">Equivale a registrar o pouso.</p>}
       {nextStatus === 'cancelado' && <p className="field-hint">As reservas ativas serão canceladas.</p>}
     </ConfirmDialog>}
+
+    {dialog === 'aircraft' && <ChangeAircraftDialog
+      flight={flight}
+      info={info}
+      onClose={() => setDialog(null)}
+      onDone={(message) => {
+        setDialog(null);
+        onChanged(message);
+      }}
+    />}
 
     {eventDialog && <ConfirmDialog
       title={`Registrar ${EVENT_LABELS[eventDialog]} — voo ${info.cod_voo}`}

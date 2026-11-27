@@ -1036,3 +1036,152 @@ BEGIN
     LIMIT 1;
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF04: troca da aeronave de um voo (specs/03-voos-operacao.md)
+-- ---------------------------------------------------------------------------
+
+-- Troca a aeronave do voo. Regras, cada uma com mensagem própria:
+--   1. o voo está programado ou atrasado;
+--   2. a nova aeronave existe e é diferente da atual;
+--   3. o status atual da nova aeronave é em_operacao;
+--   4. a nova aeronave não tem outro voo não cancelado sobreposto ao intervalo
+--      estimado deste voo;
+--   5. o modelo comporta os passageiros ativos (status <> 'cancelado');
+--   6. a autonomia do modelo cobre a distância entre os aeroportos.
+-- Passageiros cujo assento não existe no layout do novo modelo ficam sem
+-- assento. Um registro de status repetindo o status atual guarda a troca no
+-- histórico do voo.
+DROP FUNCTION IF EXISTS fn_trocar_aeronave(INTEGER, TIMESTAMP, INTEGER, VARCHAR);
+CREATE FUNCTION fn_trocar_aeronave(
+    p_cod_voo       INTEGER,
+    p_partida       TIMESTAMP,
+    p_nova_aeronave INTEGER,
+    p_motivo        VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    aeronave_anterior         INTEGER,
+    aeronave_nova             INTEGER,
+    assentos_liberados        INTEGER,
+    status_atual              VARCHAR
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_motivo      VARCHAR := NULLIF(TRIM(p_motivo), '');
+    v_voo         voo%ROWTYPE;
+    v_status      VARCHAR;
+    v_ultimo      TIMESTAMP;
+    v_modelo      modelo_aeronave%ROWTYPE;
+    v_status_nova VARCHAR;
+    v_conflito    RECORD;
+    v_ativos      INTEGER;
+    v_distancia   NUMERIC;
+    v_liberados   INTEGER := 0;
+    v_datahora    TIMESTAMP;
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 1
+    SELECT s.status, s.datahora INTO v_status, v_ultimo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    v_status := COALESCE(v_status, 'programado');
+    IF v_status NOT IN ('programado', 'atrasado') THEN
+        RAISE EXCEPTION 'Troca de aeronave não permitida: voo %.', fn_rotulo_status(v_status) USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 2
+    IF p_nova_aeronave IS NULL OR p_nova_aeronave = v_voo.cod_aeronave THEN
+        RAISE EXCEPTION 'A nova aeronave deve ser diferente da atual (%).', v_voo.cod_aeronave USING ERRCODE = 'P0001';
+    END IF;
+    SELECT m.* INTO v_modelo
+    FROM aeronaves a
+    JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+    WHERE a.cod_aeronave = p_nova_aeronave
+    FOR UPDATE OF a;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Aeronave % não encontrada.', p_nova_aeronave USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 3
+    SELECT s.status INTO v_status_nova
+    FROM vw_status_atual_aeronave s
+    WHERE s.cod_aeronave = p_nova_aeronave;
+    IF COALESCE(v_status_nova, '') <> 'em_operacao' THEN
+        RAISE EXCEPTION 'Aeronave % está %: só aeronaves em operação podem assumir o voo.',
+            p_nova_aeronave, fn_rotulo_status(v_status_nova) USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 4
+    SELECT o.cod_voo, o.datahora_estimado_partida, o.datahora_estimado_chegada INTO v_conflito
+    FROM voo o
+    LEFT JOIN vw_status_atual_voo os
+           ON os.cod_voo = o.cod_voo
+          AND os.datahora_estimado_partida = o.datahora_estimado_partida
+    WHERE o.cod_aeronave = p_nova_aeronave
+      AND COALESCE(os.status, '') <> 'cancelado'
+      AND o.datahora_estimado_partida < v_voo.datahora_estimado_chegada
+      AND o.datahora_estimado_chegada > v_voo.datahora_estimado_partida
+    ORDER BY o.datahora_estimado_partida
+    LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'Aeronave % já está alocada no voo % (% a %).',
+            p_nova_aeronave, v_conflito.cod_voo,
+            to_char(v_conflito.datahora_estimado_partida, 'DD/MM/YYYY HH24:MI'),
+            to_char(v_conflito.datahora_estimado_chegada, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 5
+    SELECT COUNT(*) INTO v_ativos
+    FROM passageiro_voo pv
+    WHERE pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida
+      AND pv.status <> 'cancelado';
+    IF v_ativos > v_modelo.qtd_assentos THEN
+        RAISE EXCEPTION 'Capacidade insuficiente: a aeronave % tem % assentos para % passageiros ativos.',
+            p_nova_aeronave, v_modelo.qtd_assentos, v_ativos USING ERRCODE = 'P0001';
+    END IF;
+
+    -- Regra 6
+    v_distancia := fn_distancia_km(v_voo.cod_aeroporto_origem, v_voo.cod_aeroporto_destino);
+    IF v_distancia > v_modelo.autonomia_km THEN
+        RAISE EXCEPTION 'Autonomia insuficiente: a aeronave % alcança % km e a rota tem % km.',
+            p_nova_aeronave, v_modelo.autonomia_km, v_distancia USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE voo v
+    SET cod_aeronave = p_nova_aeronave
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida;
+
+    UPDATE passageiro_voo pv
+    SET assento = NULL
+    WHERE pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida
+      AND pv.assento IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM fn_layout_assentos(v_modelo.qtd_assentos) l WHERE l.assento = pv.assento
+      );
+    GET DIAGNOSTICS v_liberados = ROW_COUNT;
+
+    -- O registro da troca não pode ficar antes do último status (que continua o mesmo).
+    v_datahora := GREATEST(LOCALTIMESTAMP(0), COALESCE(v_ultimo, LOCALTIMESTAMP(0)));
+    INSERT INTO status_voo (cod_voo, datahora_estimado_partida, status, datahora, descricao)
+    VALUES (p_cod_voo, p_partida, v_status, v_datahora,
+            left('Aeronave alterada de ' || v_voo.cod_aeronave || ' para ' || p_nova_aeronave
+                 || COALESCE(': ' || v_motivo, ''), 500));
+
+    RETURN QUERY
+    SELECT p_cod_voo, p_partida, v_voo.cod_aeronave, p_nova_aeronave, v_liberados, v_status;
+END;
+$$;

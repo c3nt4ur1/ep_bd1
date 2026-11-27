@@ -192,3 +192,10 @@ button { cursor: pointer; }
 .field-hint { margin: 8px 0 0; color: #c47a25; font-size: 11px; }
 .danger-outline { color: #c0504d; border-color: #f0d0d0; }
 .danger-outline:hover:not(:disabled) { background: #fff5f5; }
+.candidate-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; margin-bottom: 12px; }
+.candidate { display: grid; grid-template-columns: 18px 1fr auto minmax(140px, 220px); align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid #e4eaf4; border-radius: 8px; cursor: pointer; font-size: 11px; color: #35445a; }
+.candidate.selected { border-color: #4269e4; background: #f5f8ff; }
+.candidate.disabled { cursor: not-allowed; background: #fafbfc; color: #a1aaba; }
+.candidate-main small { display: block; margin-top: 2px; color: #98a4b4; }
+.candidate-ok { color: #2f8a5f; font-weight: 700; }
+.candidate-reason { color: #b06a2c; }
