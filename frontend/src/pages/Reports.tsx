@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from 'react';
 import type { PageProps } from '../navigation';
 import DelayRanking from './reports/DelayRanking';
+import MaintenanceAverage from './reports/MaintenanceAverage';
 import OccupancyReport from './reports/OccupancyReport';
 
 type ReportTab = {
@@ -25,6 +26,13 @@ const TABS: ReportTab[] = [
     description: 'Aeroportos com mais atrasos acima de um limite e/ou cancelamentos num intervalo de datas.',
     query: 'getDelayRanking',
     component: DelayRanking,
+  },
+  {
+    id: 'maintenance-average',
+    label: 'Média de manutenção',
+    description: 'Tempo médio de manutenção, em dias, por modelo de aeronave.',
+    query: 'getMaintenanceAverageByModel',
+    component: MaintenanceAverage,
   },
 ];
 
