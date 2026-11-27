@@ -3,3 +3,9 @@
 
 *target
 
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
