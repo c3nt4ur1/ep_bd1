@@ -151,6 +151,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `getDashboardSummary` | data | resumo do dia: voos por status, atrasos/cancelamentos, frota por status, passageiros |
 | `getHourlyMovements` | data | partidas e chegadas previstas por hora (0–23) |
 | `getRecentActivity` | limite | últimas mudanças de status de voos e aeronaves |
+| `searchFlights` | data, origem, destino, aeroporto, status (todos opcionais) | voos com rota, horários previstos/reais, aeronave, status atual e atraso (RF01) |
 | `findPassenger` | código, nome | passageiros encontrados |
 | `getPassengerInfo` | nome, código | dados do passageiro e seus voos |
 

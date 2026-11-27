@@ -144,6 +144,7 @@ export default function Overview({ navigate, operationDate }: PageProps) {
       <article className="panel">
         <div className="panel-heading"><div><h2>Acesso rápido</h2><p>Acesse as funcionalidades mais usadas</p></div></div>
         <div className="quick-list">
+          <button className="quick-item" onClick={() => navigate({ page: 'flights' })}><span className="quick-icon q1">✈</span><span><b>Consultar voos</b><small>Por data, rota, aeroporto ou status</small></span><span className="arrow">→</span></button>
           <button className="quick-item" onClick={() => navigate({ page: 'passengers' })}><span className="quick-icon q0">◉</span><span><b>Buscar passageiro</b><small>Perfil e histórico de voos</small></span><span className="arrow">→</span></button>
         </div>
       </article>

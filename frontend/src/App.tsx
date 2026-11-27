@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { checkHealth } from './api';
 import { longDate, todayISO } from './format';
 import type { Navigate, PageId, PageProps, Route } from './navigation';
+import Flights from './pages/Flights';
 import Overview from './pages/Overview';
 import Passengers from './pages/Passengers';
 
@@ -23,7 +24,7 @@ function ComingSoon({ route }: PageProps) {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Visão geral', icon: '⌂', description: 'Acompanhe e gerencie as operações da sua companhia.', component: Overview },
-  { id: 'flights', label: 'Voos', icon: '✈', description: 'Consulte e opere os voos programados.', component: ComingSoon },
+  { id: 'flights', label: 'Voos', icon: '✈', description: 'Consulte e opere os voos programados.', component: Flights },
   { id: 'fleet', label: 'Frota', icon: '◈', description: 'Disponibilidade, manutenção e histórico das aeronaves.', component: ComingSoon },
   { id: 'passengers', label: 'Passageiros', icon: '◉', description: 'Pesquise passageiros e seus históricos de voo.', component: Passengers },
 ];
