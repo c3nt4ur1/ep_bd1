@@ -158,6 +158,9 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `getFlightPassengers` | cod_voo, partida | passageiros do voo com assento, status e bagagens (RF07/RF11) |
 | `getFlightOccupancy` | cod_voo, partida | assentos ocupados/livres, check-in, embarcados, no-show e taxa de ocupação (RF07) |
 | `getFlightSeatMap` | cod_voo, partida | um registro por assento do layout, com o ocupante (RF07) |
+| `getAircraft` | cod_aeronave | dados da aeronave, modelo, status atual e manutenção em aberto |
+| `getAircraftAvailability` | cod_aeronave (vazio = frota), início, fim | status atual, voos e manutenções no período e se está disponível (RF03) |
+| `getAircraftHistory` | cod_aeronave, início, fim (opcionais) | linha do tempo de voos, manutenções e status; `planejado` marca eventos futuros (RF10) |
 | `findPassenger` | código, nome, CPF (opcionais) | passageiros encontrados, no máximo 50 (RF12) |
 | `getPassengerInfo` | código | dados do passageiro e histórico de voos com status do voo e bagagens (RF12) |
 

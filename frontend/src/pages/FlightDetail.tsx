@@ -90,7 +90,9 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
         <Fact label="Chegada prevista">{formatDateTime(info.datahora_estimado_chegada)}</Fact>
         <Fact label="Chegada real">{formatDateTime(info.datahora_chegada)}</Fact>
         <Fact label="Embarque">{formatDateTime(info.datahora_embarque)}</Fact>
-        <Fact label="Aeronave">{info.cod_aeronave} · {info.modelo_aeronave}</Fact>
+        <Fact label="Aeronave">
+          <button type="button" className="link-button" onClick={() => navigate({ page: 'fleet', aircraft: info.cod_aeronave })}>{info.cod_aeronave}</button> · {info.modelo_aeronave}
+        </Fact>
         <Fact label="Distância">{info.distancia_km == null ? '—' : `${formatNumber(info.distancia_km)} km`}</Fact>
         <Fact label="Atraso na partida">{info.atraso_partida_min == null ? '—' : formatMinutes(info.atraso_partida_min)}</Fact>
       </section>

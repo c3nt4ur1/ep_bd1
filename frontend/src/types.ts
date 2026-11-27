@@ -70,3 +70,54 @@ export type FlightPassenger = {
   qtd_bagagens: number;
   peso_bagagens: number;
 };
+
+export type AvailabilityFlight = {
+  cod_voo: number;
+  datahora_estimado_partida: string;
+  datahora_estimado_chegada: string;
+  origem: string;
+  destino: string;
+  status: string | null;
+};
+
+/** Row of getAircraftAvailability. */
+export type AircraftAvailability = {
+  cod_aeronave: number;
+  modelo: string;
+  qtd_assentos: number;
+  status_atual: string | null;
+  voos_no_periodo: number;
+  manutencao_no_periodo: boolean;
+  disponivel: boolean;
+  voos: AvailabilityFlight[];
+};
+
+/** Row of getAircraft. */
+export type AircraftInfo = {
+  cod_aeronave: number;
+  ano_fabricacao: number;
+  observacoes: string | null;
+  fabricante: string;
+  modelo: string;
+  qtd_assentos: number;
+  capacidade_carga: number;
+  autonomia_km: number;
+  status_atual: string | null;
+  datahora_status: string | null;
+  cod_manutencao_aberta: number | null;
+  tipo_manutencao_aberta: string | null;
+  descricao_manutencao_aberta: string | null;
+  inicio_manutencao_aberta: string | null;
+};
+
+/** Row of getAircraftHistory. */
+export type AircraftEvent = {
+  tipo: 'voo' | 'manutencao' | 'status';
+  inicio: string;
+  fim: string | null;
+  descricao: string;
+  situacao: string | null;
+  cod_voo: number | null;
+  datahora_estimado_partida: string | null;
+  planejado: boolean;
+};

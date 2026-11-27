@@ -3,6 +3,7 @@ import { checkHealth } from './api';
 import { longDate, todayISO } from './format';
 import type { Navigate, PageId, PageProps, Route } from './navigation';
 import Airports from './pages/Airports';
+import Fleet from './pages/Fleet';
 import Flights from './pages/Flights';
 import Overview from './pages/Overview';
 import Passengers from './pages/Passengers';
@@ -15,19 +16,11 @@ type NavItem = {
   component: ComponentType<PageProps>;
 };
 
-function ComingSoon({ route }: PageProps) {
-  const item = NAV_ITEMS.find((navItem) => navItem.id === route.page);
-  return <section className="panel feature-view empty-view">
-    <div className="panel-heading"><div><h2>{item?.label}</h2><p>Área de {item?.label.toLowerCase()} da operação.</p></div></div>
-    <p className="muted">Esta funcionalidade estará disponível aqui quando a consulta correspondente for adicionada ao backend.</p>
-  </section>;
-}
-
 const NAV_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Visão geral', icon: '⌂', description: 'Acompanhe e gerencie as operações da sua companhia.', component: Overview },
   { id: 'flights', label: 'Voos', icon: '✈', description: 'Consulte e opere os voos programados.', component: Flights },
   { id: 'airports', label: 'Aeroportos', icon: '⌖', description: 'Painel de partidas e chegadas por aeroporto.', component: Airports },
-  { id: 'fleet', label: 'Frota', icon: '◈', description: 'Disponibilidade, manutenção e histórico das aeronaves.', component: ComingSoon },
+  { id: 'fleet', label: 'Frota', icon: '◈', description: 'Disponibilidade, manutenção e histórico das aeronaves.', component: Fleet },
   { id: 'passengers', label: 'Passageiros', icon: '◉', description: 'Pesquise passageiros e seus históricos de voo.', component: Passengers },
 ];
 
