@@ -2,15 +2,30 @@ import { useState } from 'react';
 import { runQuery } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Modal from '../components/Modal';
-import { formatDateTime } from '../format';
+import { formatDateTime, fromDateTimeInput, nowInputValue } from '../format';
 import type { FlightKey } from '../navigation';
 import type { FlightInfo } from '../types';
 
-type Dialog = 'cancel' | null;
+type FlightEvent = 'embarque' | 'decolagem' | 'pouso';
+type Dialog = FlightEvent | 'cancel' | null;
 
 type CancelResult = {
   passageiros_afetados: number;
   bagagens_pendentes: string[];
+};
+
+type EventResult = { status_atual: string; passageiros_no_show: number };
+
+const EVENT_LABELS: Record<FlightEvent, string> = {
+  embarque: 'embarque',
+  decolagem: 'decolagem',
+  pouso: 'pouso',
+};
+
+const EVENT_DONE: Record<FlightEvent, string> = {
+  embarque: 'Embarque registrado',
+  decolagem: 'Decolagem registrada',
+  pouso: 'Pouso registrado',
 };
 
 type FlightActionsProps = {
@@ -24,9 +39,27 @@ type FlightActionsProps = {
 export default function FlightActions({ flight, info, onChanged }: FlightActionsProps) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reason, setReason] = useState('');
+  const [time, setTime] = useState(nowInputValue());
   const [cancelled, setCancelled] = useState<CancelResult | null>(null);
   const status = info.status_atual ?? 'programado';
   const beforeDeparture = ['programado', 'atrasado'].includes(status);
+
+  function open(next: Dialog) {
+    setReason('');
+    setTime(nowInputValue());
+    setDialog(next);
+  }
+
+  async function registerEvent(event: FlightEvent) {
+    const [result] = await runQuery<EventResult>('registerFlightEvent', [
+      flight.cod_voo, flight.datahora_estimado_partida, event, fromDateTimeInput(time),
+    ]);
+    setDialog(null);
+    const noShow = result?.passageiros_no_show ?? 0;
+    onChanged(event === 'decolagem' && noShow > 0
+      ? `Decolagem registrada; ${noShow} reserva(s) sem embarque marcada(s) como no-show.`
+      : `${EVENT_DONE[event]} para o voo ${info.cod_voo}.`);
+  }
 
   async function cancelFlight() {
     const [result] = await runQuery<CancelResult>('cancelFlight', [flight.cod_voo, flight.datahora_estimado_partida, reason.trim()]);
@@ -35,17 +68,46 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
     onChanged(`Voo ${info.cod_voo} cancelado.`);
   }
 
+  const eventDialog = dialog === 'embarque' || dialog === 'decolagem' || dialog === 'pouso' ? dialog : null;
+
   return <>
     <div className="action-bar">
+      <button className="secondary-button" onClick={() => open('embarque')} disabled={!beforeDeparture || Boolean(info.datahora_embarque)}
+        title={info.datahora_embarque ? 'Embarque já registrado.' : beforeDeparture ? undefined : 'Disponível antes da decolagem.'}>
+        ⇥ Registrar embarque
+      </button>
+      <button className="secondary-button" onClick={() => open('decolagem')} disabled={!beforeDeparture}
+        title={beforeDeparture ? undefined : 'Disponível para voos programados ou atrasados.'}>
+        ↗ Registrar decolagem
+      </button>
+      <button className="secondary-button" onClick={() => open('pouso')} disabled={status !== 'em_voo'}
+        title={status === 'em_voo' ? undefined : 'Disponível para voos em voo.'}>
+        ↘ Registrar pouso
+      </button>
       <button
         className="secondary-button danger-outline"
-        onClick={() => { setReason(''); setDialog('cancel'); }}
+        onClick={() => open('cancel')}
         disabled={!beforeDeparture}
         title={beforeDeparture ? undefined : 'Só voos programados ou atrasados podem ser cancelados.'}
       >
         ✕ Cancelar voo
       </button>
     </div>
+
+    {eventDialog && <ConfirmDialog
+      title={`Registrar ${EVENT_LABELS[eventDialog]} — voo ${info.cod_voo}`}
+      confirmLabel={`Registrar ${EVENT_LABELS[eventDialog]}`}
+      onConfirm={() => registerEvent(eventDialog)}
+      onClose={() => setDialog(null)}
+      disabled={!time}
+    >
+      {eventDialog === 'embarque' && <p>Registra o horário de início do embarque. O status do voo não muda.</p>}
+      {eventDialog === 'decolagem' && <p>Grava a partida real ({formatDateTime(info.datahora_estimado_partida)} prevista) e muda o status para <b>em voo</b>. Reservas sem embarque viram <b>no-show</b>.</p>}
+      {eventDialog === 'pouso' && <p>Grava a chegada real ({formatDateTime(info.datahora_estimado_chegada)} prevista) e conclui o voo.</p>}
+      <div className="form-grid">
+        <label>Horário<input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)} required /></label>
+      </div>
+    </ConfirmDialog>}
 
     {dialog === 'cancel' && <ConfirmDialog
       title={`Cancelar voo ${info.cod_voo}`}

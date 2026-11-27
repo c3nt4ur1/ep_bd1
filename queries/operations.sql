@@ -721,3 +721,217 @@ BEGIN
            ), ARRAY[]::varchar[]);
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF06: horários de embarque, decolagem e pouso (specs/03-voos-operacao.md)
+-- ---------------------------------------------------------------------------
+
+-- Registra um evento do voo:
+--   embarque  (voo programado/atrasado): grava voo.datahora_embarque; o status não muda;
+--   decolagem (voo programado/atrasado, sem partida real): grava datahora_partida,
+--             registra o status em_voo e marca como no_show as reservas que não
+--             embarcaram (comprado ou realizou_checkin);
+--   pouso     (voo em_voo, depois da decolagem): grava datahora_chegada e registra
+--             o status concluido.
+-- Devolve o voo atualizado com o status atual e quantas reservas viraram no_show.
+DROP FUNCTION IF EXISTS fn_registrar_evento_voo(INTEGER, TIMESTAMP, VARCHAR, TIMESTAMP, VARCHAR);
+CREATE FUNCTION fn_registrar_evento_voo(
+    p_cod_voo   INTEGER,
+    p_partida   TIMESTAMP,
+    p_evento    VARCHAR,
+    p_datahora  TIMESTAMP DEFAULT NULL,
+    p_descricao VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    datahora_estimado_chegada TIMESTAMP,
+    datahora_embarque         TIMESTAMP,
+    datahora_partida          TIMESTAMP,
+    datahora_chegada          TIMESTAMP,
+    status_atual              VARCHAR,
+    passageiros_no_show       INTEGER
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_evento    VARCHAR := LOWER(TRIM(p_evento));
+    v_datahora  TIMESTAMP := COALESCE(p_datahora, LOCALTIMESTAMP(0));
+    v_descricao VARCHAR := NULLIF(TRIM(p_descricao), '');
+    v_voo       voo%ROWTYPE;
+    v_status    VARCHAR;
+    v_ultimo    TIMESTAMP;
+    v_no_show   INTEGER := 0;
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status, s.datahora INTO v_status, v_ultimo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    v_status := COALESCE(v_status, 'programado');
+
+    -- Eventos que registram status não podem ficar antes do último registro.
+    IF v_evento IN ('decolagem', 'pouso') AND v_ultimo IS NOT NULL AND v_datahora < v_ultimo THEN
+        RAISE EXCEPTION 'O horário informado (%) não pode ser anterior ao último status do voo (%).',
+            to_char(v_datahora, 'DD/MM/YYYY HH24:MI'), to_char(v_ultimo, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    CASE v_evento
+        WHEN 'embarque' THEN
+            IF v_status NOT IN ('programado', 'atrasado') THEN
+                RAISE EXCEPTION 'Embarque indisponível: voo %.', fn_rotulo_status(v_status) USING ERRCODE = 'P0001';
+            END IF;
+            IF v_voo.datahora_embarque IS NOT NULL THEN
+                RAISE EXCEPTION 'O embarque do voo % já foi registrado em %.',
+                    p_cod_voo, to_char(v_voo.datahora_embarque, 'DD/MM/YYYY HH24:MI') USING ERRCODE = 'P0001';
+            END IF;
+            UPDATE voo v
+            SET datahora_embarque = v_datahora
+            WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida;
+
+        WHEN 'decolagem' THEN
+            IF v_status NOT IN ('programado', 'atrasado') THEN
+                RAISE EXCEPTION 'Decolagem indisponível: voo %.', fn_rotulo_status(v_status) USING ERRCODE = 'P0001';
+            END IF;
+            IF v_voo.datahora_partida IS NOT NULL THEN
+                RAISE EXCEPTION 'A decolagem do voo % já foi registrada em %.',
+                    p_cod_voo, to_char(v_voo.datahora_partida, 'DD/MM/YYYY HH24:MI') USING ERRCODE = 'P0001';
+            END IF;
+            IF v_voo.datahora_embarque IS NOT NULL AND v_datahora < v_voo.datahora_embarque THEN
+                RAISE EXCEPTION 'A decolagem (%) não pode ser anterior ao embarque (%).',
+                    to_char(v_datahora, 'DD/MM/YYYY HH24:MI'), to_char(v_voo.datahora_embarque, 'DD/MM/YYYY HH24:MI')
+                    USING ERRCODE = 'P0001';
+            END IF;
+            UPDATE voo v
+            SET datahora_partida = v_datahora
+            WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida;
+            INSERT INTO status_voo (cod_voo, datahora_estimado_partida, status, datahora, descricao)
+            VALUES (p_cod_voo, p_partida, 'em_voo', v_datahora, COALESCE(v_descricao, 'Decolagem registrada'));
+            UPDATE passageiro_voo pv
+            SET status = 'no_show'
+            WHERE pv.cod_voo = p_cod_voo
+              AND pv.datahora_estimado_partida = p_partida
+              AND pv.status IN ('comprado', 'realizou_checkin');
+            GET DIAGNOSTICS v_no_show = ROW_COUNT;
+
+        WHEN 'pouso' THEN
+            IF v_status <> 'em_voo' THEN
+                RAISE EXCEPTION 'Pouso indisponível: voo %.', fn_rotulo_status(v_status) USING ERRCODE = 'P0001';
+            END IF;
+            IF v_voo.datahora_partida IS NOT NULL AND v_datahora <= v_voo.datahora_partida THEN
+                RAISE EXCEPTION 'O pouso (%) precisa ser posterior à decolagem (%).',
+                    to_char(v_datahora, 'DD/MM/YYYY HH24:MI'), to_char(v_voo.datahora_partida, 'DD/MM/YYYY HH24:MI')
+                    USING ERRCODE = 'P0001';
+            END IF;
+            UPDATE voo v
+            SET datahora_chegada = v_datahora
+            WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida;
+            INSERT INTO status_voo (cod_voo, datahora_estimado_partida, status, datahora, descricao)
+            VALUES (p_cod_voo, p_partida, 'concluido', v_datahora, COALESCE(v_descricao, 'Pouso registrado'));
+
+        ELSE
+            RAISE EXCEPTION 'Evento inválido: %. Use embarque, decolagem ou pouso.', COALESCE(p_evento, '(vazio)')
+                USING ERRCODE = 'P0001';
+    END CASE;
+
+    RETURN QUERY
+    SELECT v.cod_voo,
+           v.datahora_estimado_partida,
+           v.datahora_estimado_chegada,
+           v.datahora_embarque,
+           v.datahora_partida,
+           v.datahora_chegada,
+           s.status::varchar,
+           v_no_show
+    FROM voo v
+    LEFT JOIN vw_status_atual_voo s
+           ON s.cod_voo = v.cod_voo
+          AND s.datahora_estimado_partida = v.datahora_estimado_partida
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida;
+END;
+$$;
+
+-- Embarque de um passageiro: muda a reserva de realizou_checkin para embarcou.
+-- Quem só comprou precisa fazer check-in antes.
+DROP FUNCTION IF EXISTS fn_embarcar_passageiro(INTEGER, INTEGER, TIMESTAMP);
+CREATE FUNCTION fn_embarcar_passageiro(
+    p_cod_passageiro INTEGER,
+    p_cod_voo        INTEGER,
+    p_partida        TIMESTAMP
+)
+RETURNS TABLE (
+    cod_passageiro            INTEGER,
+    nome                      VARCHAR,
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    assento                   VARCHAR,
+    status                    VARCHAR
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_voo     voo%ROWTYPE;
+    v_status  VARCHAR;
+    v_reserva passageiro_voo%ROWTYPE;
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    IF COALESCE(v_status, 'programado') NOT IN ('programado', 'atrasado') OR v_voo.datahora_partida IS NOT NULL THEN
+        RAISE EXCEPTION 'Embarque indisponível: voo %.', fn_rotulo_status(COALESCE(v_status, 'em_voo')) USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT * INTO v_reserva
+    FROM passageiro_voo pv
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Passageiro % não possui reserva no voo %.', p_cod_passageiro, p_cod_voo USING ERRCODE = 'P0001';
+    END IF;
+
+    CASE v_reserva.status
+        WHEN 'comprado' THEN
+            RAISE EXCEPTION 'Passageiro %: check-in necessário antes do embarque.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'embarcou' THEN
+            RAISE EXCEPTION 'Passageiro % já embarcou neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'no_show' THEN
+            RAISE EXCEPTION 'Passageiro % foi marcado como no-show neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'cancelado' THEN
+            RAISE EXCEPTION 'A reserva do passageiro % neste voo está cancelada.', p_cod_passageiro USING ERRCODE = 'P0001';
+        ELSE
+            NULL;
+    END CASE;
+
+    UPDATE passageiro_voo pv
+    SET status = 'embarcou'
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+
+    RETURN QUERY
+    SELECT pv.cod_passageiro, ps.nome, pv.cod_voo, pv.datahora_estimado_partida, pv.assento, pv.status
+    FROM passageiro_voo pv
+    JOIN passageiros ps ON ps.cod_passageiro = pv.cod_passageiro
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+END;
+$$;

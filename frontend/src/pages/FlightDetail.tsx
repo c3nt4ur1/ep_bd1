@@ -1,5 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { runQuery } from '../api';
 import BoardingPass, { type BoardingPassData } from '../components/BoardingPass';
+import ConfirmDialog from '../components/ConfirmDialog';
 import DataTable, { type Column } from '../components/DataTable';
 import { EmptyState, ErrorMessage, Loading, SuccessMessage } from '../components/Feedback';
 import Receipt, { type BaggageReceipt } from '../components/Receipt';
@@ -54,6 +56,7 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const [boardingPass, setBoardingPass] = useState<BoardingPassData | null>(null);
   const [baggageFor, setBaggageFor] = useState<FlightPassenger | null>(null);
   const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
+  const [boardFor, setBoardFor] = useState<FlightPassenger | null>(null);
   /** Check-in, boarding and baggage are only possible before departure. */
   const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
 
@@ -72,9 +75,10 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       {passenger.status === 'comprado' && (
         <button type="button" className="small-button" onClick={() => setCheckInFor(passenger)}>Check-in</button>
       )}
-      {passenger.status === 'realizou_checkin' && (
+      {passenger.status === 'realizou_checkin' && <>
         <button type="button" className="small-button" onClick={() => setBaggageFor(passenger)}>Despachar bagagem</button>
-      )}
+        <button type="button" className="small-button" onClick={() => setBoardFor(passenger)}>Embarcar</button>
+      </>}
     </span>;
   }
 
@@ -202,5 +206,18 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       }}
     />}
     {receipt && <Receipt receipt={receipt} onClose={() => setReceipt(null)} />}
+    {boardFor && <ConfirmDialog
+      title={`Embarcar ${boardFor.nome}`}
+      confirmLabel="Confirmar embarque"
+      onClose={() => setBoardFor(null)}
+      onConfirm={async () => {
+        await runQuery('boardPassenger', [boardFor.cod_passageiro, flight.cod_voo, flight.datahora_estimado_partida]);
+        setNotice(`${boardFor.nome} embarcou (assento ${boardFor.assento ?? '—'}).`);
+        setBoardFor(null);
+        reloadAll();
+      }}
+    >
+      <p>Confirma o embarque do passageiro {boardFor.cod_passageiro} no assento <b>{boardFor.assento ?? '—'}</b>?</p>
+    </ConfirmDialog>}
   </div>;
 }
