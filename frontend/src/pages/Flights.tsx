@@ -5,7 +5,8 @@ import { ErrorMessage } from '../components/Feedback';
 import StatusBadge from '../components/StatusBadge';
 import { FLIGHT_STATUS, formatDateTime, formatMinutes, formatShortDateTime, formatTime } from '../format';
 import { useQuery } from '../hooks';
-import type { PageProps } from '../navigation';
+import { flightKey, type PageProps } from '../navigation';
+import FlightDetail from './FlightDetail';
 import type { Airport, FlightRow } from '../types';
 
 type Filters = {
@@ -129,7 +130,7 @@ function FlightList({ form, setForm, applied, setApplied, onSelect }: FlightList
   </section>;
 }
 
-export default function Flights({ operationDate }: PageProps) {
+export default function Flights({ route, navigate, operationDate }: PageProps) {
   const [form, setForm] = useState<Filters>({ ...EMPTY_FILTERS, data: operationDate });
   const [applied, setApplied] = useState<Filters>({ ...EMPTY_FILTERS, data: operationDate });
 
@@ -138,5 +139,14 @@ export default function Flights({ operationDate }: PageProps) {
     setApplied((current) => ({ ...current, data: operationDate }));
   }, [operationDate]);
 
-  return <FlightList form={form} setForm={setForm} applied={applied} setApplied={setApplied} />;
+  if (route.flight) {
+    return <FlightDetail flight={route.flight} navigate={navigate} onBack={() => navigate({ page: 'flights' })} />;
+  }
+  return <FlightList
+    form={form}
+    setForm={setForm}
+    applied={applied}
+    setApplied={setApplied}
+    onSelect={(flight) => navigate({ page: 'flights', flight: flightKey(flight) })}
+  />;
 }

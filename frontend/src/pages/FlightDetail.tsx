@@ -1,0 +1,131 @@
+import type { ReactNode } from 'react';
+import DataTable, { type Column } from '../components/DataTable';
+import { EmptyState, ErrorMessage, Loading } from '../components/Feedback';
+import SeatMap, { type Seat } from '../components/SeatMap';
+import StatusBadge from '../components/StatusBadge';
+import {
+  formatCpf, formatDateTime, formatMinutes, formatNumber, formatPercent, formatShortDateTime, formatWeight,
+} from '../format';
+import { useQuery } from '../hooks';
+import type { FlightKey, Navigate } from '../navigation';
+import type { FlightInfo, FlightOccupancy, FlightPassenger, FlightStatusRecord } from '../types';
+
+type FlightDetailProps = {
+  flight: FlightKey;
+  navigate: Navigate;
+  onBack: () => void;
+};
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="fact"><span>{label}</span><strong>{children}</strong></div>;
+}
+
+function OccupancyTiles({ occupancy }: { occupancy: FlightOccupancy }) {
+  return <>
+    <div className="occupancy-bar" title={`${formatPercent(occupancy.taxa_ocupacao_pct)} de ocupação`}>
+      <span style={{ width: `${Math.min(100, Number(occupancy.taxa_ocupacao_pct))}%` }} />
+    </div>
+    <div className="stat-tiles">
+      <div><span>Ocupados</span><b>{occupancy.assentos_ocupados}<small> / {occupancy.qtd_assentos}</small></b></div>
+      <div><span>Livres</span><b>{occupancy.assentos_livres}</b></div>
+      <div><span>Ocupação</span><b>{formatPercent(occupancy.taxa_ocupacao_pct)}</b></div>
+      <div><span>Com check-in</span><b>{occupancy.com_checkin}</b></div>
+      <div><span>Embarcados</span><b>{occupancy.embarcados}</b></div>
+      <div><span>No-show</span><b>{occupancy.no_show}</b></div>
+    </div>
+  </>;
+}
+
+export default function FlightDetail({ flight, onBack }: FlightDetailProps) {
+  const params = [flight.cod_voo, flight.datahora_estimado_partida];
+  const header = useQuery<FlightInfo>('getFlight', params);
+  const history = useQuery<FlightStatusRecord>('getFlightStatusHistory', params);
+  const occupancy = useQuery<FlightOccupancy>('getFlightOccupancy', params);
+  const seatMap = useQuery<Seat>('getFlightSeatMap', params);
+  const passengers = useQuery<FlightPassenger>('getFlightPassengers', params);
+  const info = header.data[0];
+
+  const passengerColumns: Column<FlightPassenger>[] = [
+    { key: 'assento', header: 'Assento', render: (passenger) => <b>{passenger.assento ?? '—'}</b> },
+    {
+      key: 'nome',
+      header: 'Passageiro',
+      render: (passenger) => <>{passenger.nome}<small className="cell-note">Código {passenger.cod_passageiro} · {passenger.nacionalidade}</small></>,
+    },
+    { key: 'cpf', header: 'CPF', render: (passenger) => formatCpf(passenger.cpf) },
+    { key: 'status', header: 'Status', render: (passenger) => <StatusBadge status={passenger.status} /> },
+    { key: 'datahora_checkin', header: 'Check-in', render: (passenger) => formatShortDateTime(passenger.datahora_checkin) },
+    {
+      key: 'bagagens',
+      header: 'Bagagens',
+      align: 'right',
+      render: (passenger) => (passenger.qtd_bagagens > 0 ? `${passenger.qtd_bagagens} · ${formatWeight(passenger.peso_bagagens)}` : '—'),
+    },
+  ];
+
+  return <div className="detail-page">
+    <button className="back-button" onClick={onBack}>← Voltar para a lista de voos</button>
+    <ErrorMessage message={header.error} />
+    {!info && header.loading && <Loading />}
+    {!info && !header.loading && !header.error && <EmptyState>Voo não encontrado.</EmptyState>}
+    {info && <>
+      <section className="detail-hero">
+        <div>
+          <p className="eyebrow">VOO {info.cod_voo} · {formatDateTime(info.datahora_estimado_partida)}</p>
+          <h2>{info.cod_aeroporto_origem} → {info.cod_aeroporto_destino}</h2>
+          <p className="muted">{info.nome_origem} ({info.cidade_origem}) → {info.nome_destino} ({info.cidade_destino})</p>
+        </div>
+        <div className="hero-status">
+          <StatusBadge status={info.status_atual} />
+          {info.descricao_status && <small>{info.descricao_status}</small>}
+        </div>
+      </section>
+
+      <section className="facts-grid">
+        <Fact label="Partida prevista">{formatDateTime(info.datahora_estimado_partida)}</Fact>
+        <Fact label="Partida real">{formatDateTime(info.datahora_partida)}</Fact>
+        <Fact label="Chegada prevista">{formatDateTime(info.datahora_estimado_chegada)}</Fact>
+        <Fact label="Chegada real">{formatDateTime(info.datahora_chegada)}</Fact>
+        <Fact label="Embarque">{formatDateTime(info.datahora_embarque)}</Fact>
+        <Fact label="Aeronave">{info.cod_aeronave} · {info.modelo_aeronave}</Fact>
+        <Fact label="Distância">{info.distancia_km == null ? '—' : `${formatNumber(info.distancia_km)} km`}</Fact>
+        <Fact label="Atraso na partida">{info.atraso_partida_min == null ? '—' : formatMinutes(info.atraso_partida_min)}</Fact>
+      </section>
+
+      <div className="detail-grid">
+        <section className="panel">
+          <div className="panel-heading"><div><h2>Ocupação e assentos</h2><p>{info.qtd_assentos} assentos · 6 por fileira (A–F)</p></div><span className="endpoint">getFlightSeatMap</span></div>
+          <ErrorMessage message={occupancy.error || seatMap.error} />
+          {occupancy.data[0] && <OccupancyTiles occupancy={occupancy.data[0]} />}
+          {seatMap.loading && seatMap.data.length === 0 ? <Loading /> : <SeatMap seats={seatMap.data} />}
+        </section>
+        <section className="panel">
+          <div className="panel-heading"><div><h2>Histórico de status</h2><p>Registros de status_voo em ordem cronológica</p></div></div>
+          <ErrorMessage message={history.error} />
+          {history.data.length === 0 && !history.loading && <EmptyState>Nenhum registro de status.</EmptyState>}
+          <ol className="status-history">
+            {history.data.map((record) => (
+              <li key={record.cod_status_voo}>
+                <StatusBadge status={record.status} />
+                <div><b>{formatDateTime(record.datahora)}</b>{record.descricao && <small>{record.descricao}</small>}</div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <section className="panel">
+        <div className="panel-heading"><div><h2>Passageiros</h2><p>{passengers.data.length} reserva{passengers.data.length === 1 ? '' : 's'} neste voo</p></div><span className="endpoint">getFlightPassengers</span></div>
+        <ErrorMessage message={passengers.error} />
+        <DataTable
+          columns={passengerColumns}
+          rows={passengers.data}
+          rowKey={(passenger) => String(passenger.cod_passageiro)}
+          loading={passengers.loading}
+          empty="Nenhum passageiro neste voo."
+          rowClassName={(passenger) => (passenger.status === 'cancelado' ? 'muted-row' : '')}
+        />
+      </section>
+    </>}
+  </div>;
+}

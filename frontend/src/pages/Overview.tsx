@@ -156,7 +156,10 @@ export default function Overview({ navigate, operationDate }: PageProps) {
         <div className="timeline">
           {activity.data.map((event, index) => {
             const [icon, tone] = EVENT_ICONS[event.status] ?? ['•', 'gray-bg'];
-            return <div key={`${event.tipo}-${event.datahora}-${index}`}>
+            const openFlight = event.tipo === 'voo' && event.cod_voo != null && event.datahora_estimado_partida
+              ? () => navigate({ page: 'flights', flight: { cod_voo: event.cod_voo!, datahora_estimado_partida: event.datahora_estimado_partida! } })
+              : undefined;
+            return <div key={`${event.tipo}-${event.datahora}-${index}`} className={openFlight ? 'clickable' : undefined} onClick={openFlight} role={openFlight ? 'button' : undefined} tabIndex={openFlight ? 0 : undefined} onKeyDown={openFlight ? (keyEvent) => { if (keyEvent.key === 'Enter') openFlight(); } : undefined}>
               <span className={`timeline-icon ${tone}`}>{icon}</span>
               <p>
                 <b>{event.tipo === 'voo' ? `Voo ${event.cod_voo}` : `Aeronave ${event.cod_aeronave}`}</b> {statusLabel(event.status).toLowerCase()}
