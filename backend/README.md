@@ -148,6 +148,9 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `listAirports` | — | aeroportos (`cod_icao`, `nome`, `cidade`, `pais`) |
 | `listAircraft` | — | aeronaves com modelo, assentos e `status_atual` |
 | `listAircraftModels` | — | modelos de aeronave |
+| `getDashboardSummary` | data | resumo do dia: voos por status, atrasos/cancelamentos, frota por status, passageiros |
+| `getHourlyMovements` | data | partidas e chegadas previstas por hora (0–23) |
+| `getRecentActivity` | limite | últimas mudanças de status de voos e aeronaves |
 | `findPassenger` | código, nome | passageiros encontrados |
 | `getPassengerInfo` | nome, código | dados do passageiro e seus voos |
 

@@ -62,3 +62,16 @@ button { cursor: pointer; }
 .modal-body p { margin: 0 0 12px; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dialog-form .form-grid { margin-top: 4px; }
+
+/* ---- Overview --------------------------------------------------------------- */
+.hour-chart { display: flex; height: 190px; margin: 22px 0 14px; }
+.hour-chart-axis { display: flex; flex-direction: column; justify-content: space-between; width: 26px; padding-bottom: 18px; color: #b8c0cd; font-size: 9px; }
+.hour-chart-bars { flex: 1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; background: repeating-linear-gradient(to bottom, #eff2f6 0, #eff2f6 1px, transparent 1px, transparent 50%); background-size: 100% calc(100% - 18px); background-repeat: no-repeat; }
+.hour-column { display: flex; flex-direction: column; min-width: 0; }
+.hour-bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 1px; }
+.hour-bars i { display: block; width: 45%; max-width: 8px; min-height: 0; border-radius: 3px 3px 0 0; }
+.bar-departure { background: #8f77df; }
+.bar-arrival { background: #92acee; }
+.hour-column > span { height: 18px; padding-top: 5px; color: #b0b9c7; font-size: 9px; text-align: center; white-space: nowrap; }
+.red-bg { background: #fff0f0; color: #c0504d; }
+.gray-bg { background: #f0f2f6; color: #8a94a5; }
