@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { EmptyState, ErrorMessage, Loading } from '../components/Feedback';
+import { EmptyState, ErrorMessage, Loading, SuccessMessage } from '../components/Feedback';
 import StatusBadge from '../components/StatusBadge';
 import {
   formatDateTime, formatNumber, formatShortDateTime, fromDateTimeInput,
@@ -7,6 +7,7 @@ import {
 import { useQuery } from '../hooks';
 import { flightKey, type Navigate } from '../navigation';
 import type { AircraftAvailability, AircraftEvent, AircraftInfo } from '../types';
+import AircraftActions from './AircraftActions';
 
 type AircraftDetailProps = {
   code: number | string;
@@ -97,6 +98,7 @@ export default function AircraftDetail({ code, navigate, operationDate, onBack }
   const header = useQuery<AircraftInfo>('getAircraft', [String(code)]);
   const history = useQuery<AircraftEvent>('getAircraftHistory', [String(code), '', '']);
   const aircraft = header.data[0];
+  const [notice, setNotice] = useState('');
   const planned = history.data.filter((event) => event.planejado);
   const past = history.data.filter((event) => !event.planejado).reverse();
 
@@ -126,6 +128,17 @@ export default function AircraftDetail({ code, navigate, operationDate, onBack }
           {aircraft.cod_manutencao_aberta == null ? 'Nenhuma' : `${aircraft.tipo_manutencao_aberta} desde ${formatShortDateTime(aircraft.inicio_manutencao_aberta)}`}
         </Fact>
       </section>
+
+      <AircraftActions
+        aircraft={aircraft}
+        navigate={navigate}
+        onChanged={(message) => {
+          setNotice(message);
+          header.reload();
+          history.reload();
+        }}
+      />
+      {notice && <SuccessMessage>{notice}</SuccessMessage>}
 
       <AvailabilityCheck code={code} operationDate={operationDate} navigate={navigate} />
 

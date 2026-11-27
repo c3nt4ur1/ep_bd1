@@ -160,3 +160,10 @@ button { cursor: pointer; }
 @media (max-width: 1050px) { .detail-grid.even { grid-template-columns: 1fr; } .facts-grid:has(> .fact:nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .panel > form { margin-top: 18px; }
 .availability-result > .badge { align-self: flex-start; }
+
+/* ---- Write actions ------------------------------------------------------------ */
+.action-bar { display: flex; flex-wrap: wrap; gap: 10px; }
+.action-bar .secondary-button:disabled { cursor: not-allowed; }
+.affected-list { margin: 0; padding: 0; list-style: none; }
+.affected-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #f0f2f6; }
+.detail-page > .message { margin-top: 0; }
