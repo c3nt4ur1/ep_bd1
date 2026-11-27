@@ -1,0 +1,39 @@
+import { useState, type ComponentType } from 'react';
+import type { PageProps } from '../navigation';
+import OccupancyReport from './reports/OccupancyReport';
+
+type ReportTab = {
+  id: string;
+  label: string;
+  description: string;
+  query: string;
+  component: ComponentType<{ operationDate: string }>;
+};
+
+const TABS: ReportTab[] = [
+  {
+    id: 'occupancy',
+    label: 'Ocupação',
+    description: 'Taxa de ocupação agrupada por rota e/ou modelo de aeronave num intervalo de datas.',
+    query: 'getOccupancyReport',
+    component: OccupancyReport,
+  },
+];
+
+export default function Reports({ operationDate }: PageProps) {
+  const [active, setActive] = useState(TABS[0].id);
+  const tab = TABS.find((item) => item.id === active) ?? TABS[0];
+  const Report = tab.component;
+
+  return <section className="panel feature-view">
+    <div className="report-tabs" role="tablist">
+      {TABS.map((item) => (
+        <button key={item.id} role="tab" aria-selected={item.id === tab.id} className={item.id === tab.id ? 'report-tab active' : 'report-tab'} onClick={() => setActive(item.id)}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+    <div className="panel-heading"><div><h2>{tab.label}</h2><p>{tab.description}</p></div><span className="endpoint">{tab.query}</span></div>
+    <Report key={tab.id} operationDate={operationDate} />
+  </section>;
+}

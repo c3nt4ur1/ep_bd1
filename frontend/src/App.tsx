@@ -7,6 +7,7 @@ import Fleet from './pages/Fleet';
 import Flights from './pages/Flights';
 import Overview from './pages/Overview';
 import Passengers from './pages/Passengers';
+import Reports from './pages/Reports';
 
 type NavItem = {
   id: PageId;
@@ -22,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'airports', label: 'Aeroportos', icon: '⌖', description: 'Painel de partidas e chegadas por aeroporto.', component: Airports },
   { id: 'fleet', label: 'Frota', icon: '◈', description: 'Disponibilidade, manutenção e histórico das aeronaves.', component: Fleet },
   { id: 'passengers', label: 'Passageiros', icon: '◉', description: 'Pesquise passageiros e seus históricos de voo.', component: Passengers },
+  { id: 'reports', label: 'Relatórios', icon: '▤', description: 'Relatórios gerenciais de ocupação, atrasos e manutenção.', component: Reports },
 ];
 
 const OPERATION_DATE_KEY = 'skyops.operationDate';

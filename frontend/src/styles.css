@@ -199,3 +199,24 @@ button { cursor: pointer; }
 .candidate-main small { display: block; margin-top: 2px; color: #98a4b4; }
 .candidate-ok { color: #2f8a5f; font-weight: 700; }
 .candidate-reason { color: #b06a2c; }
+
+/* ---- Reports ------------------------------------------------------------------ */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 18px; padding-bottom: 12px; border-bottom: 1px solid #edf0f5; }
+.report-tab { padding: 8px 13px; border: 0; border-radius: 7px; background: transparent; color: #7b8798; font-size: 12px; font-weight: 700; }
+.report-tab:hover { background: #f5f7fb; }
+.report-tab.active { background: #eff3ff; color: #4169e1; }
+.report-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.report-form.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.report-form.one { grid-template-columns: minmax(0, 320px); }
+.bar-chart { display: flex; flex-direction: column; gap: 7px; margin-top: 16px; padding: 14px; border: 1px solid #edf0f5; border-radius: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 70px; align-items: center; gap: 10px; font-size: 11px; color: #4f5e74; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { position: relative; height: 14px; background: #f0f3f8; border-radius: 4px; }
+.bar-track i { display: block; height: 100%; min-width: 2px; background: #6f8fe8; border-radius: 4px; }
+.bar-track i.warning { background: #efb163; }
+.bar-reference { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #c0504d; }
+.bar-value { text-align: right; font-weight: 700; color: #253650; }
+.bar-legend { margin: 4px 0 0; color: #8b97a8; font-size: 10px; }
+.bar-reference-key { display: inline-block; width: 10px; height: 2px; margin-right: 4px; vertical-align: middle; background: #c0504d; }
+@media (max-width: 1050px) { .report-form, .report-form.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .report-form, .report-form.five { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 90px 1fr 56px; } }
