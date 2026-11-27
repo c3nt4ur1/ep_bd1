@@ -4,9 +4,11 @@ Servidor HTTP do projeto, desenvolvido em Java 25 ou superior com [Spring Boot](
 
 ## Requisitos
 
-- Java 25 or newer
+- Java 25 ou superior
 - Maven 3.9 ou superior
-- PostgreSQL acessível pela aplicação
+- PostgreSQL acessível pela aplicação, preparado com `setup/run_entities_setup.py`
+  (ver [README principal](../README.md))
+- Docker, apenas para os testes de integração
 
 ## Configuração do banco
 
@@ -70,6 +72,18 @@ docker run --rm -p 8080:8085 --env-file ..\.env ep-backend
 mvn test
 ```
 
+Os testes de integração (`src/test/java/usp/bd`) sobem um PostgreSQL descartável
+com [Testcontainers](https://java.testcontainers.org/) e, antes de cada teste,
+recriam o esquema com os mesmos scripts do setup (`queries/entities_setup.sql`,
+`sample_data.sql`, `migrations.sql` e `operations.sql`). Cada teste verifica os
+critérios de aceite da spec correspondente em `specs/`. Sem Docker, esses testes
+são ignorados e só os testes unitários rodam.
+
+Com Docker Engine 29 ou superior, o Testcontainers 1.x precisa da versão da API
+do Docker definida pela propriedade `docker.api.version` do `pom.xml` (padrão
+`1.44`, compatível com Docker 25 ou superior). Para outro valor:
+`mvn test -Ddocker.api.version=1.47`.
+
 Verifique a disponibilidade do servidor em:
 
 ```text
@@ -94,21 +108,56 @@ O corpo de `/api/query` deve informar o nome da consulta, sem o caminho ou a ext
 
 ```json
 {
-  "query": "getUser",
-  "parameters": ["Maria da Silva"]
+  "query": "findPassenger",
+  "parameters": ["2005", ""]
 }
 ```
 
 A API nunca recebe SQL diretamente. O nome informado é validado e resolvido
 exclusivamente dentro de `src/main/resources/queries`; os parâmetros são enviados
-ao PostgreSQL por meio de uma consulta preparada. Erros de entrada retornam status
-HTTP `400`.
+ao PostgreSQL por meio de uma consulta preparada, e a quantidade de parâmetros
+precisa ser igual à quantidade de `?` da consulta.
 
-## Front-end
+Escritas são feitas por funções PL/pgSQL definidas em `queries/operations.sql`
+(o arquivo de consulta só faz `SELECT * FROM fn_xxx(...)`). Cada função valida as
+regras de negócio e é atômica.
 
-O front-end estático fica em `src/main/resources/public/` e é servido pelo próprio Spring Boot. A página inicial agrega os dados das quatro rotas de consulta e está disponível em `/`.
+Datas são devolvidas sem fuso horário, exatamente como gravadas no banco
+(`TIMESTAMP` → `"2026-10-21T08:00:00"`, `DATE` → `"2026-10-21"`), e colunas
+`json`/`jsonb` chegam como JSON já interpretado.
+
+### Erros
+
+Em caso de erro, o corpo é `{"message": "..."}`:
+
+| Situação | HTTP | Mensagem |
+| --- | --- | --- |
+| Nome de consulta inválido, consulta inexistente ou número de parâmetros errado | 400 | descrição do problema |
+| Regra de negócio violada (`RAISE EXCEPTION` com SQLState `P0001`) | 422 | mensagem da função |
+| Registro duplicado (`23505`) | 409 | `Registro duplicado.` + restrição e detalhe |
+| Referência inexistente (`23503`) | 400 | `Referência inexistente.` + detalhe |
+| `CHECK`, campo obrigatório ou parâmetro em formato inválido (`23514`, `23502`, `22P02`, `22007`, `22008`, `22001`, `22003`) | 400 | `Valor inválido.` + detalhe |
+| Qualquer outro erro | 500 | `Erro ao executar a consulta.` (detalhe só no log) |
+
+### Consultas disponíveis
+
+Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `""`.
+
+| Consulta | Parâmetros | Retorno |
+| --- | --- | --- |
+| `listAirports` | — | aeroportos (`cod_icao`, `nome`, `cidade`, `pais`) |
+| `listAircraft` | — | aeronaves com modelo, assentos e `status_atual` |
+| `listAircraftModels` | — | modelos de aeronave |
+| `findPassenger` | código, nome | passageiros encontrados |
+| `getPassengerInfo` | nome, código | dados do passageiro e seus voos |
+
+## Conexão com o banco
+
+As conexões vêm de um pool HikariCP (uma conexão por requisição). O tamanho máximo
+do pool é definido por `DB_POOL_SIZE` (padrão `5`).
 
 ## Dependências principais
 
-- Spring Boot 3.5.6
-- PostgreSQL JDBC 42.7.7
+- Spring Boot 3.5.6 (web e JDBC/HikariCP)
+- PostgreSQL JDBC 42.7.8
+- Testcontainers (testes)

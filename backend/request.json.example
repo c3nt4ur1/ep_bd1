@@ -1,4 +1,4 @@
 {
-    "query": "getUser",
-    "parameters": ["Maria da Silva"]
+    "query": "findPassenger",
+    "parameters": ["2005", ""]
 }
