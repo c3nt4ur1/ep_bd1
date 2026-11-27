@@ -167,3 +167,24 @@ button { cursor: pointer; }
 .affected-list { margin: 0; padding: 0; list-style: none; }
 .affected-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #f0f2f6; }
 .detail-page > .message { margin-top: 0; }
+.row-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
+.small-button { padding: 5px 9px; border: 1px solid #d5ddf0; border-radius: 6px; background: #fff; color: #3d63d8; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.small-button:hover { background: #eff3ff; }
+.small-button.danger { color: #c0504d; border-color: #f0d0d0; }
+
+/* ---- Boarding pass and receipts ------------------------------------------------ */
+.ticket { border: 1px dashed #c9d3e6; border-radius: 10px; padding: 18px; background: #fbfcff; }
+.ticket-route { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px dashed #d9e0ee; }
+.ticket-route span { display: block; color: #98a4b4; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.ticket-route strong { font: 800 26px 'Plus Jakarta Sans'; color: #253650; }
+.ticket-plane { color: #4269e4; font-size: 22px; }
+.ticket-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+.ticket-fields span { display: block; color: #98a4b4; font-size: 10px; }
+.ticket-fields b { display: block; margin-top: 3px; color: #253650; font-size: 12px; }
+.ticket-seat { font-size: 20px !important; color: #4269e4 !important; }
+@media print {
+  body * { visibility: hidden; }
+  .printable, .printable * { visibility: visible; }
+  .printable { position: absolute; top: 0; left: 0; width: 100%; border: 1px solid #000; background: #fff; }
+  .no-print { display: none !important; }
+}

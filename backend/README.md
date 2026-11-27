@@ -164,6 +164,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `startMaintenance` | cod_aeronave, tipo, descrição, início | inicia manutenção; devolve a manutenção e os voos afetados (RF09) |
 | `finishMaintenance` | cod_aeronave, fim | encerra a manutenção aberta, grava a duração em dias e volta a aeronave à operação (RF09) |
 | `updateAircraftStatus` | cod_aeronave, status, horário | muda o status para em_operacao, indisponivel ou fora_de_servico (RF09) |
+| `checkIn` | cod_passageiro, cod_voo, partida, assento (opcional) | realiza o check-in e devolve o cartão de embarque (RF13) |
 | `findPassenger` | código, nome, CPF (opcionais) | passageiros encontrados, no máximo 50 (RF12) |
 | `getPassengerInfo` | código | dados do passageiro e histórico de voos com status do voo e bagagens (RF12) |
 

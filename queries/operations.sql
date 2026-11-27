@@ -292,3 +292,179 @@ BEGIN
     WHERE sa.cod_status_aeronave = v_cod;
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF13: check-in com atribuição de assento (specs/05-passageiros-checkin-bagagem.md)
+-- ---------------------------------------------------------------------------
+
+-- Normaliza o assento digitado: maiúsculas e fileira com 2 dígitos ("8a" -> "08A").
+-- Texto vazio vira NULL; um formato não reconhecido é devolvido em maiúsculas
+-- (e depois recusado por não existir no layout).
+DROP FUNCTION IF EXISTS fn_normalizar_assento(VARCHAR);
+CREATE FUNCTION fn_normalizar_assento(p_assento VARCHAR)
+RETURNS VARCHAR
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE
+               WHEN NULLIF(TRIM(p_assento), '') IS NULL THEN NULL
+               WHEN UPPER(TRIM(p_assento)) ~ '^[0-9]{1,2}[A-Z]$'
+                   THEN lpad(substring(UPPER(TRIM(p_assento)) FROM '^([0-9]{1,2})'), 2, '0')
+                        || right(UPPER(TRIM(p_assento)), 1)
+               ELSE UPPER(TRIM(p_assento))
+           END::varchar
+$$;
+
+-- Realiza o check-in do passageiro no voo e devolve o cartão de embarque.
+-- A linha do voo é travada (FOR UPDATE) para serializar a escolha de assentos:
+-- duas chamadas simultâneas nunca recebem o mesmo assento.
+DROP FUNCTION IF EXISTS fn_realizar_checkin(INTEGER, INTEGER, TIMESTAMP, VARCHAR);
+CREATE FUNCTION fn_realizar_checkin(
+    p_cod_passageiro INTEGER,
+    p_cod_voo        INTEGER,
+    p_partida        TIMESTAMP,
+    p_assento        VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_passageiro            INTEGER,
+    nome                      VARCHAR,
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    origem                    VARCHAR,
+    destino                   VARCHAR,
+    assento                   VARCHAR,
+    datahora_checkin          TIMESTAMP,
+    datahora_embarque         TIMESTAMP
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    -- Janela de check-in (decisão 5 do README das specs): desabilitada por padrão.
+    -- Quando ativa, o check-in só é aceito entre 48 h e 1 h antes da partida.
+    c_janela_ativa CONSTANT BOOLEAN := false;
+    v_voo          voo%ROWTYPE;
+    v_status_voo   VARCHAR;
+    v_reserva      passageiro_voo%ROWTYPE;
+    v_qtd          INTEGER;
+    v_assento      VARCHAR := fn_normalizar_assento(p_assento);
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status_voo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    IF COALESCE(v_status_voo, 'programado') NOT IN ('programado', 'atrasado') THEN
+        RAISE EXCEPTION 'Check-in indisponível: voo %.', fn_rotulo_status(v_status_voo) USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT * INTO v_reserva
+    FROM passageiro_voo pv
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Passageiro % não possui reserva no voo %.', p_cod_passageiro, p_cod_voo USING ERRCODE = 'P0001';
+    END IF;
+
+    CASE v_reserva.status
+        WHEN 'realizou_checkin' THEN
+            RAISE EXCEPTION 'Passageiro %: check-in já realizado neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'embarcou' THEN
+            RAISE EXCEPTION 'Passageiro % já embarcou neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'no_show' THEN
+            RAISE EXCEPTION 'Passageiro % foi marcado como no-show neste voo.', p_cod_passageiro USING ERRCODE = 'P0001';
+        WHEN 'cancelado' THEN
+            RAISE EXCEPTION 'A reserva do passageiro % neste voo está cancelada.', p_cod_passageiro USING ERRCODE = 'P0001';
+        ELSE
+            NULL;
+    END CASE;
+
+    IF c_janela_ativa AND NOT (LOCALTIMESTAMP BETWEEN p_partida - INTERVAL '48 hours'
+                                                  AND p_partida - INTERVAL '1 hour') THEN
+        RAISE EXCEPTION 'Check-in disponível somente entre 48 h e 1 h antes da partida.' USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT m.qtd_assentos INTO v_qtd
+    FROM aeronaves a
+    JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+    WHERE a.cod_aeronave = v_voo.cod_aeronave;
+
+    IF v_assento IS NOT NULL THEN
+        -- Assento escolhido: precisa existir no layout e estar livre (ou já ser do passageiro).
+        IF NOT EXISTS (SELECT 1 FROM fn_layout_assentos(v_qtd) l WHERE l.assento = v_assento) THEN
+            RAISE EXCEPTION 'Assento % não existe nesta aeronave (% assentos, 6 por fileira, A a F).', v_assento, v_qtd
+                USING ERRCODE = 'P0001';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM passageiro_voo pv
+            WHERE pv.cod_voo = p_cod_voo
+              AND pv.datahora_estimado_partida = p_partida
+              AND pv.assento = v_assento
+              AND pv.status <> 'cancelado'
+              AND pv.cod_passageiro <> p_cod_passageiro
+        ) THEN
+            RAISE EXCEPTION 'Assento % ocupado.', v_assento USING ERRCODE = 'P0001';
+        END IF;
+    ELSIF v_reserva.assento IS NOT NULL
+          AND EXISTS (SELECT 1 FROM fn_layout_assentos(v_qtd) l WHERE l.assento = v_reserva.assento)
+          AND NOT EXISTS (
+              SELECT 1 FROM passageiro_voo pv
+              WHERE pv.cod_voo = p_cod_voo
+                AND pv.datahora_estimado_partida = p_partida
+                AND pv.assento = v_reserva.assento
+                AND pv.status <> 'cancelado'
+                AND pv.cod_passageiro <> p_cod_passageiro
+          ) THEN
+        -- Sem assento informado: mantém o assento já atribuído, se válido.
+        v_assento := v_reserva.assento;
+    ELSE
+        -- Sorteia um assento livre.
+        SELECT l.assento INTO v_assento
+        FROM fn_layout_assentos(v_qtd) l
+        WHERE NOT EXISTS (
+            SELECT 1 FROM passageiro_voo pv
+            WHERE pv.cod_voo = p_cod_voo
+              AND pv.datahora_estimado_partida = p_partida
+              AND pv.assento = l.assento
+              AND pv.status <> 'cancelado'
+        )
+        ORDER BY random()
+        LIMIT 1;
+        IF v_assento IS NULL THEN
+            RAISE EXCEPTION 'Voo lotado.' USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
+    UPDATE passageiro_voo pv
+    SET assento = v_assento,
+        datahora_checkin = LOCALTIMESTAMP(0),
+        status = 'realizou_checkin'
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+
+    RETURN QUERY
+    SELECT ps.cod_passageiro,
+           ps.nome,
+           v.cod_voo,
+           v.datahora_estimado_partida,
+           v.cod_aeroporto_origem::varchar,
+           v.cod_aeroporto_destino::varchar,
+           pv.assento,
+           pv.datahora_checkin,
+           v.datahora_embarque
+    FROM passageiro_voo pv
+    JOIN passageiros ps ON ps.cod_passageiro = pv.cod_passageiro
+    JOIN voo v
+      ON v.cod_voo = pv.cod_voo
+     AND v.datahora_estimado_partida = pv.datahora_estimado_partida
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+END;
+$$;

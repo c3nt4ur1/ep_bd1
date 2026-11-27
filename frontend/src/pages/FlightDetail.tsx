@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import BoardingPass, { type BoardingPassData } from '../components/BoardingPass';
 import DataTable, { type Column } from '../components/DataTable';
-import { EmptyState, ErrorMessage, Loading } from '../components/Feedback';
+import { EmptyState, ErrorMessage, Loading, SuccessMessage } from '../components/Feedback';
 import SeatMap, { type Seat } from '../components/SeatMap';
 import StatusBadge from '../components/StatusBadge';
 import {
@@ -9,6 +10,7 @@ import {
 import { useQuery } from '../hooks';
 import type { FlightKey, Navigate } from '../navigation';
 import type { FlightInfo, FlightOccupancy, FlightPassenger, FlightStatusRecord } from '../types';
+import CheckInDialog from './CheckInDialog';
 
 type FlightDetailProps = {
   flight: FlightKey;
@@ -44,6 +46,29 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const seatMap = useQuery<Seat>('getFlightSeatMap', params);
   const passengers = useQuery<FlightPassenger>('getFlightPassengers', params);
   const info = header.data[0];
+  const [notice, setNotice] = useState('');
+  const [checkInFor, setCheckInFor] = useState<FlightPassenger | null>(null);
+  const [boardingPass, setBoardingPass] = useState<BoardingPassData | null>(null);
+  /** Check-in, boarding and baggage are only possible before departure. */
+  const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
+
+  /** Reloads every panel; used after write operations. */
+  const reloadAll = useCallback(() => {
+    header.reload();
+    history.reload();
+    occupancy.reload();
+    seatMap.reload();
+    passengers.reload();
+  }, [header.reload, history.reload, occupancy.reload, seatMap.reload, passengers.reload]);
+
+  function passengerActions(passenger: FlightPassenger) {
+    if (!open) return null;
+    return <span className="row-actions">
+      {passenger.status === 'comprado' && (
+        <button type="button" className="small-button" onClick={() => setCheckInFor(passenger)}>Check-in</button>
+      )}
+    </span>;
+  }
 
   const passengerColumns: Column<FlightPassenger>[] = [
     { key: 'assento', header: 'Assento', render: (passenger) => <b>{passenger.assento ?? '—'}</b> },
@@ -64,11 +89,13 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       align: 'right',
       render: (passenger) => (passenger.qtd_bagagens > 0 ? `${passenger.qtd_bagagens} · ${formatWeight(passenger.peso_bagagens)}` : '—'),
     },
+    { key: 'acoes', header: '', align: 'right', render: passengerActions },
   ];
 
   return <div className="detail-page">
     <button className="back-button" onClick={onBack}>← Voltar para a lista de voos</button>
     <ErrorMessage message={header.error} />
+    {notice && <SuccessMessage>{notice}</SuccessMessage>}
     {!info && header.loading && <Loading />}
     {!info && !header.loading && !header.error && <EmptyState>Voo não encontrado.</EmptyState>}
     {info && <>
@@ -132,5 +159,19 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
         />
       </section>
     </>}
+
+    {checkInFor && <CheckInDialog
+      flight={flight}
+      passenger={checkInFor}
+      seats={seatMap.data}
+      onClose={() => setCheckInFor(null)}
+      onDone={(pass) => {
+        setCheckInFor(null);
+        setBoardingPass(pass);
+        setNotice(`Check-in de ${pass.nome} realizado no assento ${pass.assento}.`);
+        reloadAll();
+      }}
+    />}
+    {boardingPass && <BoardingPass pass={boardingPass} onClose={() => setBoardingPass(null)} />}
   </div>;
 }
