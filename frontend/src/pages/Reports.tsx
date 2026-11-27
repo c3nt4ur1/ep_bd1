@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from 'react';
 import type { PageProps } from '../navigation';
+import AboveMaintenanceAverage from './reports/AboveMaintenanceAverage';
 import DelayRanking from './reports/DelayRanking';
 import MaintenanceAverage from './reports/MaintenanceAverage';
 import OccupancyReport from './reports/OccupancyReport';
@@ -33,6 +34,13 @@ const TABS: ReportTab[] = [
     description: 'Tempo médio de manutenção, em dias, por modelo de aeronave.',
     query: 'getMaintenanceAverageByModel',
     component: MaintenanceAverage,
+  },
+  {
+    id: 'above-average',
+    label: 'Acima da média',
+    description: 'Aeronaves que excedem a média de dias de manutenção da frota no último ano.',
+    query: 'getAircraftAboveMaintenanceAverage',
+    component: AboveMaintenanceAverage,
   },
 ];
 
