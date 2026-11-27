@@ -152,6 +152,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `getHourlyMovements` | data | partidas e chegadas previstas por hora (0–23) |
 | `getRecentActivity` | limite | últimas mudanças de status de voos e aeronaves |
 | `searchFlights` | data, origem, destino, aeroporto, status (todos opcionais) | voos com rota, horários previstos/reais, aeronave, status atual e atraso (RF01) |
+| `getAirportMovements` | ICAO, data | partidas e chegadas previstas do aeroporto na data (RF02) |
 | `getFlight` | cod_voo, partida | dados do voo: rota, horários, embarque, aeronave, status atual, distância |
 | `getFlightStatusHistory` | cod_voo, partida | registros de status do voo em ordem cronológica |
 | `getFlightPassengers` | cod_voo, partida | passageiros do voo com assento, status e bagagens (RF07/RF11) |

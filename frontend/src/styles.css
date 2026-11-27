@@ -126,3 +126,7 @@ button { cursor: pointer; }
 .seat.selectable:hover { border-color: #4269e4; color: #4269e4; }
 .seat.selected { outline: 2px solid #4269e4; outline-offset: 1px; background: #4269e4; color: #fff; }
 @media (max-width: 1050px) { .facts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detail-grid { grid-template-columns: 1fr; } }
+
+/* ---- Airports --------------------------------------------------------------- */
+.movement-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+@media (max-width: 1050px) { .movement-columns { grid-template-columns: 1fr; } }
