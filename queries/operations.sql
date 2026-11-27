@@ -935,3 +935,104 @@ BEGIN
       AND pv.datahora_estimado_partida = p_partida;
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF05: status operacional do voo (specs/03-voos-operacao.md)
+-- ---------------------------------------------------------------------------
+
+-- Máquina de estados do voo:
+--   programado -> atrasado, em_voo, cancelado
+--   atrasado   -> atrasado (nova previsão), em_voo, cancelado
+--   em_voo     -> concluido
+--   concluido e cancelado são finais.
+DROP FUNCTION IF EXISTS fn_transicao_voo_permitida(VARCHAR, VARCHAR);
+CREATE FUNCTION fn_transicao_voo_permitida(p_atual VARCHAR, p_novo VARCHAR)
+RETURNS BOOLEAN
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT COALESCE((p_atual, p_novo) IN (
+        ('programado', 'atrasado'),
+        ('programado', 'em_voo'),
+        ('programado', 'cancelado'),
+        ('atrasado',   'atrasado'),
+        ('atrasado',   'em_voo'),
+        ('atrasado',   'cancelado'),
+        ('em_voo',     'concluido')
+    ), false)
+$$;
+
+-- Registra um novo status para o voo, respeitando a máquina de estados.
+-- em_voo e concluido têm o mesmo efeito de registrar a decolagem e o pouso
+-- (RF06); cancelado delega para fn_cancelar_voo (RF08, descrição = motivo).
+-- O datahora_estimado_partida não muda num atraso: a nova previsão vai na
+-- descrição. Devolve o registro de status inserido.
+DROP FUNCTION IF EXISTS fn_atualizar_status_voo(INTEGER, TIMESTAMP, VARCHAR, TIMESTAMP, VARCHAR);
+CREATE FUNCTION fn_atualizar_status_voo(
+    p_cod_voo     INTEGER,
+    p_partida     TIMESTAMP,
+    p_novo_status VARCHAR,
+    p_datahora    TIMESTAMP DEFAULT NULL,
+    p_descricao   VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_status_voo            INTEGER,
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    status                    VARCHAR,
+    datahora                  TIMESTAMP,
+    descricao                 VARCHAR
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_novo      VARCHAR := LOWER(TRIM(p_novo_status));
+    v_datahora  TIMESTAMP := COALESCE(p_datahora, LOCALTIMESTAMP(0));
+    v_descricao VARCHAR := NULLIF(TRIM(p_descricao), '');
+    v_atual     VARCHAR;
+    v_ultimo    TIMESTAMP;
+BEGIN
+    PERFORM 1
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF v_novo IS NULL OR v_novo NOT IN ('programado', 'atrasado', 'cancelado', 'em_voo', 'concluido') THEN
+        RAISE EXCEPTION 'Status de voo inválido: %.', COALESCE(p_novo_status, '(vazio)') USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status, s.datahora INTO v_atual, v_ultimo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    v_atual := COALESCE(v_atual, 'programado');
+
+    IF NOT fn_transicao_voo_permitida(v_atual, v_novo) THEN
+        RAISE EXCEPTION 'Transição de "%" para "%" não permitida.', v_atual, v_novo USING ERRCODE = 'P0001';
+    END IF;
+    IF v_ultimo IS NOT NULL AND v_datahora < v_ultimo THEN
+        RAISE EXCEPTION 'O horário (%) não pode ser anterior ao último status do voo (%).',
+            to_char(v_datahora, 'DD/MM/YYYY HH24:MI'), to_char(v_ultimo, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    CASE v_novo
+        WHEN 'em_voo' THEN
+            PERFORM * FROM fn_registrar_evento_voo(p_cod_voo, p_partida, 'decolagem', v_datahora, v_descricao);
+        WHEN 'concluido' THEN
+            PERFORM * FROM fn_registrar_evento_voo(p_cod_voo, p_partida, 'pouso', v_datahora, v_descricao);
+        WHEN 'cancelado' THEN
+            PERFORM * FROM fn_cancelar_voo(p_cod_voo, p_partida, v_descricao, v_datahora);
+        ELSE
+            INSERT INTO status_voo (cod_voo, datahora_estimado_partida, status, datahora, descricao)
+            VALUES (p_cod_voo, p_partida, v_novo, v_datahora, v_descricao);
+    END CASE;
+
+    RETURN QUERY
+    SELECT sv.cod_status_voo, sv.cod_voo, sv.datahora_estimado_partida, sv.status, sv.datahora, sv.descricao
+    FROM status_voo sv
+    WHERE sv.cod_voo = p_cod_voo AND sv.datahora_estimado_partida = p_partida
+    ORDER BY sv.datahora DESC, sv.cod_status_voo DESC
+    LIMIT 1;
+END;
+$$;

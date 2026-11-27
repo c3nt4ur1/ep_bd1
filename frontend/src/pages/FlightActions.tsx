@@ -2,12 +2,22 @@ import { useState } from 'react';
 import { runQuery } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Modal from '../components/Modal';
-import { formatDateTime, fromDateTimeInput, nowInputValue } from '../format';
+import StatusBadge from '../components/StatusBadge';
+import { FLIGHT_STATUS, formatDateTime, fromDateTimeInput, nowInputValue } from '../format';
 import type { FlightKey } from '../navigation';
 import type { FlightInfo } from '../types';
 
 type FlightEvent = 'embarque' | 'decolagem' | 'pouso';
-type Dialog = FlightEvent | 'cancel' | null;
+type Dialog = FlightEvent | 'cancel' | 'status' | null;
+
+/** Allowed transitions of the flight state machine (same rules as fn_transicao_voo_permitida). */
+const TRANSITIONS: Record<string, string[]> = {
+  programado: ['atrasado', 'em_voo', 'cancelado'],
+  atrasado: ['atrasado', 'em_voo', 'cancelado'],
+  em_voo: ['concluido'],
+  concluido: [],
+  cancelado: [],
+};
 
 type CancelResult = {
   passageiros_afetados: number;
@@ -40,14 +50,25 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reason, setReason] = useState('');
   const [time, setTime] = useState(nowInputValue());
+  const [nextStatus, setNextStatus] = useState('');
   const [cancelled, setCancelled] = useState<CancelResult | null>(null);
   const status = info.status_atual ?? 'programado';
   const beforeDeparture = ['programado', 'atrasado'].includes(status);
+  const allowed = TRANSITIONS[status] ?? [];
 
   function open(next: Dialog) {
     setReason('');
     setTime(nowInputValue());
+    setNextStatus(allowed[0] ?? '');
     setDialog(next);
+  }
+
+  async function updateStatus() {
+    await runQuery('updateFlightStatus', [
+      flight.cod_voo, flight.datahora_estimado_partida, nextStatus, fromDateTimeInput(time), reason.trim(),
+    ]);
+    setDialog(null);
+    onChanged(`Status do voo ${info.cod_voo} alterado para "${FLIGHT_STATUS[nextStatus] ?? nextStatus}".`);
   }
 
   async function registerEvent(event: FlightEvent) {
@@ -72,6 +93,10 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
 
   return <>
     <div className="action-bar">
+      <button className="secondary-button" onClick={() => open('status')} disabled={allowed.length === 0}
+        title={allowed.length === 0 ? 'Status final: nenhuma transição permitida.' : undefined}>
+        ◉ Atualizar status
+      </button>
       <button className="secondary-button" onClick={() => open('embarque')} disabled={!beforeDeparture || Boolean(info.datahora_embarque)}
         title={info.datahora_embarque ? 'Embarque já registrado.' : beforeDeparture ? undefined : 'Disponível antes da decolagem.'}>
         ⇥ Registrar embarque
@@ -93,6 +118,32 @@ export default function FlightActions({ flight, info, onChanged }: FlightActions
         ✕ Cancelar voo
       </button>
     </div>
+
+    {dialog === 'status' && <ConfirmDialog
+      title={`Atualizar status — voo ${info.cod_voo}`}
+      confirmLabel="Registrar status"
+      onConfirm={updateStatus}
+      onClose={() => setDialog(null)}
+      danger={nextStatus === 'cancelado'}
+      disabled={!nextStatus || !time || (nextStatus === 'cancelado' && !reason.trim())}
+    >
+      <p>Status atual: <StatusBadge status={status} />. A partida prevista ({formatDateTime(info.datahora_estimado_partida)}) não muda num atraso: informe a nova previsão na descrição.</p>
+      <div className="form-grid">
+        <label>Novo status
+          <select value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>
+            {allowed.map((value) => <option key={value} value={value}>{FLIGHT_STATUS[value]}</option>)}
+          </select>
+        </label>
+        <label>Horário<input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)} required /></label>
+        <label className="wide">
+          {nextStatus === 'cancelado' ? 'Motivo do cancelamento' : <>Descrição <span>(opcional; ex.: nova previsão 11:15)</span></>}
+          <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} required={nextStatus === 'cancelado'} />
+        </label>
+      </div>
+      {nextStatus === 'em_voo' && <p className="field-hint">Equivale a registrar a decolagem: reservas sem embarque viram no-show.</p>}
+      {nextStatus === 'concluido' && <p className="field-hint">Equivale a registrar o pouso.</p>}
+      {nextStatus === 'cancelado' && <p className="field-hint">As reservas ativas serão canceladas.</p>}
+    </ConfirmDialog>}
 
     {eventDialog && <ConfirmDialog
       title={`Registrar ${EVENT_LABELS[eventDialog]} — voo ${info.cod_voo}`}
