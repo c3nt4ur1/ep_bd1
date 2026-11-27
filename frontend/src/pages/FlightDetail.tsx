@@ -36,7 +36,7 @@ function OccupancyTiles({ occupancy }: { occupancy: FlightOccupancy }) {
   </>;
 }
 
-export default function FlightDetail({ flight, onBack }: FlightDetailProps) {
+export default function FlightDetail({ flight, navigate, onBack }: FlightDetailProps) {
   const params = [flight.cod_voo, flight.datahora_estimado_partida];
   const header = useQuery<FlightInfo>('getFlight', params);
   const history = useQuery<FlightStatusRecord>('getFlightStatusHistory', params);
@@ -50,7 +50,10 @@ export default function FlightDetail({ flight, onBack }: FlightDetailProps) {
     {
       key: 'nome',
       header: 'Passageiro',
-      render: (passenger) => <>{passenger.nome}<small className="cell-note">Código {passenger.cod_passageiro} · {passenger.nacionalidade}</small></>,
+      render: (passenger) => <>
+        <button type="button" className="link-button" onClick={() => navigate({ page: 'passengers', passenger: passenger.cod_passageiro })}>{passenger.nome}</button>
+        <small className="cell-note">Código {passenger.cod_passageiro} · {passenger.nacionalidade}</small>
+      </>,
     },
     { key: 'cpf', header: 'CPF', render: (passenger) => formatCpf(passenger.cpf) },
     { key: 'status', header: 'Status', render: (passenger) => <StatusBadge status={passenger.status} /> },

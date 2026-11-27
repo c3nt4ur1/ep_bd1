@@ -109,7 +109,7 @@ O corpo de `/api/query` deve informar o nome da consulta, sem o caminho ou a ext
 ```json
 {
   "query": "findPassenger",
-  "parameters": ["2005", ""]
+  "parameters": ["2005", "", ""]
 }
 ```
 
@@ -158,8 +158,8 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `getFlightPassengers` | cod_voo, partida | passageiros do voo com assento, status e bagagens (RF07/RF11) |
 | `getFlightOccupancy` | cod_voo, partida | assentos ocupados/livres, check-in, embarcados, no-show e taxa de ocupação (RF07) |
 | `getFlightSeatMap` | cod_voo, partida | um registro por assento do layout, com o ocupante (RF07) |
-| `findPassenger` | código, nome | passageiros encontrados |
-| `getPassengerInfo` | nome, código | dados do passageiro e seus voos |
+| `findPassenger` | código, nome, CPF (opcionais) | passageiros encontrados, no máximo 50 (RF12) |
+| `getPassengerInfo` | código | dados do passageiro e histórico de voos com status do voo e bagagens (RF12) |
 
 ## Conexão com o banco
 

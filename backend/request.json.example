@@ -1,4 +1,4 @@
 {
     "query": "findPassenger",
-    "parameters": ["2005", ""]
+    "parameters": ["2005", "", ""]
 }

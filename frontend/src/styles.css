@@ -130,3 +130,12 @@ button { cursor: pointer; }
 /* ---- Airports --------------------------------------------------------------- */
 .movement-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
 @media (max-width: 1050px) { .movement-columns { grid-template-columns: 1fr; } }
+
+/* ---- Passengers --------------------------------------------------------------- */
+.three-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.link-button { padding: 0; border: 0; background: none; color: #3d63d8; font-weight: 700; text-align: left; }
+.link-button:hover { text-decoration: underline; }
+.tag-list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid #e4eaf4; border-radius: 6px; font-size: 10px; color: #4f5e74; }
+.tag small { color: #98a4b4; }
+@media (max-width: 680px) { .three-columns { grid-template-columns: 1fr; } }
