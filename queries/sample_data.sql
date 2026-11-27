@@ -1,5 +1,7 @@
 -- Dados de exemplo para desenvolvimento e testes.
--- O script pode ser executado novamente sem duplicar os registros.
+-- O script pode ser executado novamente sem duplicar os registros. Como as
+-- linhas já existentes são mantidas (ON CONFLICT DO NOTHING), para recarregar
+-- os dados num banco já populado use: run_entities_setup.py --reset --sample-data
 
 INSERT INTO aeroportos (
     cod_icao, nome, cidade, pais, latitude, longitude, altitude
@@ -85,7 +87,7 @@ INSERT INTO passageiro_voo (
     (2001, 5002, TIMESTAMP '2026-10-21 10:30:00', '08C', NULL, 'comprado'),
     (2002, 5001, TIMESTAMP '2026-10-21 08:00:00', '12B', TIMESTAMP '2026-10-21 06:25:00', 'embarcou'),
     (2003, 5002, TIMESTAMP '2026-10-21 10:30:00', '14F', NULL, 'comprado'),
-    (2004, 5003, TIMESTAMP '2026-10-21 13:00:00', '03A', NULL, 'realizou_checkin')
+    (2004, 5003, TIMESTAMP '2026-10-21 13:00:00', '03A', TIMESTAMP '2026-10-21 11:15:00', 'realizou_checkin')
 ON CONFLICT (cod_passageiro, cod_voo, datahora_estimado_partida) DO NOTHING;
 
 INSERT INTO bagagem (
@@ -156,7 +158,7 @@ INSERT INTO voo (
      TIMESTAMP '2026-10-21 07:35:00', TIMESTAMP '2026-10-21 09:20:00', 'Voo regular'),
     (5005, 1005, 'SBGR', 'KMIA',
      TIMESTAMP '2026-10-21 09:00:00', TIMESTAMP '2026-10-21 17:30:00',
-     NULL, NULL, 'Voo internacional'),
+     TIMESTAMP '2026-10-21 09:04:00', NULL, 'Voo internacional'),
     (5006, 1006, 'SBCF', 'SBRJ',
      TIMESTAMP '2026-10-21 11:00:00', TIMESTAMP '2026-10-21 12:10:00',
      NULL, NULL, 'Aeronave indisponivel'),
@@ -196,25 +198,27 @@ INSERT INTO passageiros (
     (2013, 'Camila Ferreira', '14141414114', DATE '2003-11-28', 'Brasileira'),
     (2014, 'Daniel Souza', '15151515115', DATE '1989-02-03', 'Brasileiro'),
     (2015, 'Mariana Ribeiro', '16161616116', DATE '1994-07-16', 'Brasileira'),
-    (2016, 'Gustavo Lima', '17171717117', DATE '1980-12-22', 'Brasileiro')
+    (2016, 'Gustavo Lima', '17171717117', DATE '1980-12-22', 'Brasileiro'),
+    (2017, 'Patricia Gomes', '18181818118', DATE '1986-05-09', 'Brasileira'),
+    (2018, 'Ricardo Nunes', '19191919119', DATE '1972-03-30', 'Brasileiro')
 ON CONFLICT (cod_passageiro) DO NOTHING;
 
 INSERT INTO passageiro_voo (
     cod_passageiro, cod_voo, datahora_estimado_partida, assento, datahora_checkin, status
 ) VALUES
-    (2001, 5004, TIMESTAMP '2026-10-21 07:30:00', '14D', TIMESTAMP '2026-10-21 06:40:00', 'realizou_checkin'),
-    (2002, 5004, TIMESTAMP '2026-10-21 07:30:00', '14E', TIMESTAMP '2026-10-21 06:42:00', 'realizou_checkin'),
-    (2005, 5004, TIMESTAMP '2026-10-21 07:30:00', '15A', NULL, 'comprado'),
-    (2005, 5005, TIMESTAMP '2026-10-21 09:00:00', '22C', NULL, 'comprado'),
-    (2006, 5005, TIMESTAMP '2026-10-21 09:00:00', '22D', NULL, 'comprado'),
-    (2007, 5005, TIMESTAMP '2026-10-21 09:00:00', '23A', NULL, 'comprado'),
+    (2017, 5004, TIMESTAMP '2026-10-21 07:30:00', '14D', TIMESTAMP '2026-10-21 06:40:00', 'embarcou'),
+    (2018, 5004, TIMESTAMP '2026-10-21 07:30:00', '14E', TIMESTAMP '2026-10-21 06:42:00', 'embarcou'),
+    (2005, 5004, TIMESTAMP '2026-10-21 07:30:00', '15A', NULL, 'no_show'),
+    (2005, 5005, TIMESTAMP '2026-10-21 09:00:00', '22C', TIMESTAMP '2026-10-21 07:25:00', 'embarcou'),
+    (2006, 5005, TIMESTAMP '2026-10-21 09:00:00', '22D', TIMESTAMP '2026-10-21 07:32:00', 'embarcou'),
+    (2007, 5005, TIMESTAMP '2026-10-21 09:00:00', '23A', TIMESTAMP '2026-10-21 07:38:00', 'embarcou'),
     (2008, 5005, TIMESTAMP '2026-10-21 09:00:00', '23B', NULL, 'cancelado'),
     (2009, 5008, TIMESTAMP '2026-10-22 22:00:00', '04A', NULL, 'comprado'),
     (2010, 5008, TIMESTAMP '2026-10-22 22:00:00', '04B', NULL, 'comprado'),
     (2011, 5007, TIMESTAMP '2026-10-22 06:00:00', '08F', NULL, 'comprado'),
     (2012, 5007, TIMESTAMP '2026-10-22 06:00:00', '09A', NULL, 'no_show'),
     (2013, 5009, TIMESTAMP '2026-10-22 14:00:00', '17C', NULL, 'comprado'),
-    (2014, 5009, TIMESTAMP '2026-10-22 14:00:00', '17D', NULL, 'realizou_checkin'),
+    (2014, 5009, TIMESTAMP '2026-10-22 14:00:00', '17D', TIMESTAMP '2026-10-22 11:30:00', 'realizou_checkin'),
     (2015, 5002, TIMESTAMP '2026-10-21 10:30:00', '15A', TIMESTAMP '2026-10-21 09:45:00', 'realizou_checkin'),
     (2016, 5003, TIMESTAMP '2026-10-21 13:00:00', '04B', NULL, 'comprado')
 ON CONFLICT (cod_passageiro, cod_voo, datahora_estimado_partida) DO NOTHING;
@@ -222,8 +226,8 @@ ON CONFLICT (cod_passageiro, cod_voo, datahora_estimado_partida) DO NOTHING;
 INSERT INTO bagagem (
     etiqueta, cod_passageiro, cod_voo, datahora_estimado_partida, peso, status, datahora_registro
 ) VALUES
-    ('BAG-2001-02', 2001, 5004, TIMESTAMP '2026-10-21 07:30:00', 16.20, 'entregue', TIMESTAMP '2026-10-21 06:45:00'),
-    ('BAG-2005-01', 2005, 5004, TIMESTAMP '2026-10-21 07:30:00', 19.80, 'despachada', TIMESTAMP '2026-10-21 06:50:00'),
+    ('BAG-2017-01', 2017, 5004, TIMESTAMP '2026-10-21 07:30:00', 16.20, 'entregue', TIMESTAMP '2026-10-21 06:45:00'),
+    ('BAG-2005-01', 2005, 5004, TIMESTAMP '2026-10-21 07:30:00', 19.80, 'registrada', TIMESTAMP '2026-10-21 06:50:00'),
     ('BAG-2005-02', 2005, 5005, TIMESTAMP '2026-10-21 09:00:00', 22.10, 'registrada', TIMESTAMP '2026-10-21 07:30:00'),
     ('BAG-2006-01', 2006, 5005, TIMESTAMP '2026-10-21 09:00:00', 17.40, 'despachada', TIMESTAMP '2026-10-21 07:35:00'),
     ('BAG-2007-01', 2007, 5005, TIMESTAMP '2026-10-21 09:00:00', 11.70, 'registrada', TIMESTAMP '2026-10-21 07:40:00'),

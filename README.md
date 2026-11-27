@@ -49,7 +49,9 @@ O script executa, em uma única transação e nesta ordem:
 
 Opções:
 
-- `--sample-data`: carrega os dados de exemplo (linhas já existentes são mantidas).
+- `--sample-data`: carrega os dados de exemplo (linhas já existentes são mantidas;
+  para recarregar uma versão nova dos dados de exemplo num banco já populado, use
+  `--reset --sample-data`).
 - `--reset`: apaga todas as tabelas, views e funções do projeto antes de recriá-las.
   **Todos os dados são perdidos.** Pede confirmação; use `--yes` para pular a
   pergunta (obrigatório fora de um terminal interativo).
