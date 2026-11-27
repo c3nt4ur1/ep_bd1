@@ -13,6 +13,7 @@ import type { FlightKey, Navigate } from '../navigation';
 import type { FlightInfo, FlightOccupancy, FlightPassenger, FlightStatusRecord } from '../types';
 import BaggageDialog from './BaggageDialog';
 import CheckInDialog from './CheckInDialog';
+import FlightActions from './FlightActions';
 
 type FlightDetailProps = {
   flight: FlightKey;
@@ -130,6 +131,15 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
         <Fact label="Distância">{info.distancia_km == null ? '—' : `${formatNumber(info.distancia_km)} km`}</Fact>
         <Fact label="Atraso na partida">{info.atraso_partida_min == null ? '—' : formatMinutes(info.atraso_partida_min)}</Fact>
       </section>
+
+      <FlightActions
+        flight={flight}
+        info={info}
+        onChanged={(message) => {
+          setNotice(message);
+          reloadAll();
+        }}
+      />
 
       <div className="detail-grid">
         <section className="panel">

@@ -167,6 +167,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `checkIn` | cod_passageiro, cod_voo, partida, assento (opcional) | realiza o check-in e devolve o cartão de embarque (RF13) |
 | `checkBaggage` | cod_passageiro, cod_voo, partida, peso (kg) | despacha uma bagagem, gera a etiqueta e devolve o comprovante (RF14) |
 | `getBaggageReceipt` | etiqueta | comprovante de uma bagagem, para reimpressão (RF14) |
+| `cancelFlight` | cod_voo, partida, motivo | cancela o voo e as reservas ativas; devolve passageiros afetados e bagagens pendentes (RF08) |
 | `findPassenger` | código, nome, CPF (opcionais) | passageiros encontrados, no máximo 50 (RF12) |
 | `getPassengerInfo` | código | dados do passageiro e histórico de voos com status do voo e bagagens (RF12) |
 

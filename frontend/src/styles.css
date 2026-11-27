@@ -190,3 +190,5 @@ button { cursor: pointer; }
 }
 .receipt-tag { font-size: 20px !important; letter-spacing: .5px; }
 .field-hint { margin: 8px 0 0; color: #c47a25; font-size: 11px; }
+.danger-outline { color: #c0504d; border-color: #f0d0d0; }
+.danger-outline:hover:not(:disabled) { background: #fff5f5; }

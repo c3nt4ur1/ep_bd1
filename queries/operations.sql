@@ -641,3 +641,83 @@ BEGIN
     RETURN QUERY SELECT * FROM fn_comprovante_bagagem(v_etiqueta);
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- RF08: cancelamento de voo (specs/03-voos-operacao.md)
+-- ---------------------------------------------------------------------------
+
+-- Cancela um voo programado ou atrasado: registra o status "cancelado" com o
+-- motivo, cancela as reservas ainda ativas (comprado ou com check-in) e devolve
+-- as bagagens do voo que precisam de tratamento manual.
+DROP FUNCTION IF EXISTS fn_cancelar_voo(INTEGER, TIMESTAMP, VARCHAR, TIMESTAMP);
+CREATE FUNCTION fn_cancelar_voo(
+    p_cod_voo  INTEGER,
+    p_partida  TIMESTAMP,
+    p_motivo   VARCHAR,
+    p_datahora TIMESTAMP DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    passageiros_afetados      INTEGER,
+    bagagens_pendentes        VARCHAR[]
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_motivo   VARCHAR := NULLIF(TRIM(p_motivo), '');
+    v_datahora TIMESTAMP := COALESCE(p_datahora, LOCALTIMESTAMP(0));
+    v_status   VARCHAR;
+    v_ultimo   TIMESTAMP;
+    v_afetados INTEGER;
+BEGIN
+    PERFORM 1
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status, s.datahora INTO v_status, v_ultimo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    IF COALESCE(v_status, 'programado') NOT IN ('programado', 'atrasado') THEN
+        RAISE EXCEPTION 'Voo % não pode ser cancelado: está %.', p_cod_voo, fn_rotulo_status(v_status)
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF v_motivo IS NULL THEN
+        RAISE EXCEPTION 'Informe o motivo do cancelamento.' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_ultimo IS NOT NULL AND v_datahora < v_ultimo THEN
+        RAISE EXCEPTION 'O horário do cancelamento (%) não pode ser anterior ao último status do voo (%).',
+            to_char(v_datahora, 'DD/MM/YYYY HH24:MI'), to_char(v_ultimo, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    INSERT INTO status_voo (cod_voo, datahora_estimado_partida, status, datahora, descricao)
+    VALUES (p_cod_voo, p_partida, 'cancelado', v_datahora, v_motivo);
+
+    UPDATE passageiro_voo pv
+    SET status = 'cancelado'
+    WHERE pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida
+      AND pv.status IN ('comprado', 'realizou_checkin');
+    GET DIAGNOSTICS v_afetados = ROW_COUNT;
+
+    -- Bagagens não mudam de status (não existe "cancelada" em bagagem): são
+    -- listadas para tratamento manual.
+    RETURN QUERY
+    SELECT p_cod_voo,
+           p_partida,
+           v_afetados,
+           COALESCE((
+               SELECT array_agg(b.etiqueta::varchar ORDER BY b.etiqueta)
+               FROM bagagem b
+               WHERE b.cod_voo = p_cod_voo
+                 AND b.datahora_estimado_partida = p_partida
+                 AND b.status IN ('registrada', 'despachada')
+           ), ARRAY[]::varchar[]);
+END;
+$$;
