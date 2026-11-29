@@ -13,6 +13,7 @@ import {
 import { useQuery } from '../hooks';
 import type { FlightKey, Navigate } from '../navigation';
 import type { FlightInfo, FlightOccupancy, FlightPassenger, FlightStatusRecord } from '../types';
+import AddPassengerDialog from './AddPassengerDialog';
 import BaggageDialog from './BaggageDialog';
 import CheckInDialog from './CheckInDialog';
 import FlightActions from './FlightActions';
@@ -57,6 +58,7 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const [baggageFor, setBaggageFor] = useState<FlightPassenger | null>(null);
   const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
   const [boardFor, setBoardFor] = useState<FlightPassenger | null>(null);
+  const [addPassengerOpen, setAddPassengerOpen] = useState(false);
   /** Check-in, boarding and baggage are only possible before departure. */
   const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
 
@@ -168,7 +170,13 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       </div>
 
       <section className="panel">
-        <div className="panel-heading"><div><h2>Passageiros</h2><p>{passengers.data.length} reserva{passengers.data.length === 1 ? '' : 's'} neste voo</p></div><span className="endpoint">getFlightPassengers</span></div>
+        <div className="panel-heading">
+          <div><h2>Passageiros</h2><p>{passengers.data.length} reserva{passengers.data.length === 1 ? '' : 's'} neste voo</p></div>
+          <div>
+            <span className="endpoint">getFlightPassengers</span>
+            {open && <button type="button" className="primary-button" onClick={() => setAddPassengerOpen(true)}>＋ Adicionar passageiro</button>}
+          </div>
+        </div>
         <ErrorMessage message={passengers.error} />
         <DataTable
           columns={passengerColumns}
@@ -181,6 +189,15 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
       </section>
     </>}
 
+    {addPassengerOpen && <AddPassengerDialog
+      flight={flight}
+      onClose={() => setAddPassengerOpen(false)}
+      onAdded={(passenger) => {
+        setAddPassengerOpen(false);
+        setNotice(`${passenger.nome} adicionado ao voo ${flight.cod_voo}.`);
+        reloadAll();
+      }}
+    />}
     {checkInFor && <CheckInDialog
       flight={flight}
       passenger={checkInFor}

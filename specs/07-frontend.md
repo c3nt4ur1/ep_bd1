@@ -49,7 +49,11 @@ Colunas: voo, rota, partida prevista/real, chegada prevista/real, aeronave, stat
 - Cabeçalho com status atual e histórico (`getFlightStatusHistory`).
 - Cartões de ocupação (`getFlightOccupancy`) e mapa de assentos
   (`getFlightSeatMap`, grade de 6 colunas A–F com corredor entre C e D).
-- Tabela de passageiros (`getFlightPassengers`) com ações por linha:
+- Tabela de passageiros (`getFlightPassengers`); para voos programados ou
+  atrasados, **Adicionar passageiro** busca um cadastro por código, nome ou CPF e
+  cria uma reserva em status `comprado`, sem assento, via `addPassengerToFlight`.
+  Inclusões respeitam a capacidade e não duplicam uma reserva existente.
+- Ações por linha:
   - **Check-in** (status `comprado`): modal com campo de assento opcional ou clique
     no mapa → `checkIn`; mostra o cartão de embarque retornado.
   - **Embarcar** (status `realizou_checkin`) → `boardPassenger`.

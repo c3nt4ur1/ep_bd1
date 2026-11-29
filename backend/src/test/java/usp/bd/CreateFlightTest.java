@@ -43,6 +43,15 @@ class CreateFlightTest extends DatabaseTest {
     }
 
     @Test
+    void rejectsRouteBeyondAircraftRange() throws Exception {
+        QueryResponse response = call("createFlight", 5106, 1007, "SBGR", "KMIA",
+                DEPARTURE, "2026-10-24T16:00:00", "");
+
+        assertEquals(422, response.status());
+        assertTrue(response.message().contains("Autonomia insuficiente"), response.message());
+    }
+
+    @Test
     void rejectsDuplicateFlightKey() throws Exception {
         Object[] parameters = {
                 5105, 1007, "SBGR", "SBGL", DEPARTURE, "2026-10-24T08:00:00", ""

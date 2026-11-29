@@ -411,6 +411,95 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- RF15: inclusão de passageiro em voo (specs/05-passageiros-checkin-bagagem.md)
+-- ---------------------------------------------------------------------------
+
+-- Registra uma reserva sem assento; a atribuição é feita durante o check-in.
+-- O bloqueio do voo serializa inclusões concorrentes e protege o limite de assentos.
+DROP FUNCTION IF EXISTS fn_adicionar_passageiro_voo(INTEGER, INTEGER, TIMESTAMP);
+CREATE FUNCTION fn_adicionar_passageiro_voo(
+    p_cod_passageiro INTEGER,
+    p_cod_voo        INTEGER,
+    p_partida        TIMESTAMP
+)
+RETURNS TABLE (
+    cod_passageiro            INTEGER,
+    nome                      VARCHAR(150),
+    cod_voo                   INTEGER,
+    datahora_estimado_partida TIMESTAMP,
+    assento                   VARCHAR(10),
+    status                    VARCHAR(30)
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_voo             voo%ROWTYPE;
+    v_status_voo      VARCHAR;
+    v_status_reserva  VARCHAR;
+    v_qtd_assentos    INTEGER;
+    v_reservas_ativas INTEGER;
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status_voo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    v_status_voo := COALESCE(v_status_voo, 'programado');
+    IF v_status_voo NOT IN ('programado', 'atrasado') OR v_voo.datahora_partida IS NOT NULL THEN
+        RAISE EXCEPTION 'Não é possível adicionar passageiros: voo %.', fn_rotulo_status(v_status_voo)
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    PERFORM 1 FROM passageiros ps WHERE ps.cod_passageiro = p_cod_passageiro;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Passageiro % não encontrado.', p_cod_passageiro USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT pv.status INTO v_status_reserva
+    FROM passageiro_voo pv
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+    IF FOUND THEN
+        RAISE EXCEPTION 'Passageiro % já possui registro neste voo (status: %).',
+            p_cod_passageiro, fn_rotulo_status(v_status_reserva) USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT m.qtd_assentos INTO v_qtd_assentos
+    FROM aeronaves a
+    JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+    WHERE a.cod_aeronave = v_voo.cod_aeronave;
+
+    SELECT COUNT(*) INTO v_reservas_ativas
+    FROM passageiro_voo pv
+    WHERE pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida
+      AND pv.status <> 'cancelado';
+    IF v_reservas_ativas >= v_qtd_assentos THEN
+        RAISE EXCEPTION 'Voo lotado.' USING ERRCODE = 'P0001';
+    END IF;
+
+    INSERT INTO passageiro_voo (
+        cod_passageiro, cod_voo, datahora_estimado_partida, assento, status
+    ) VALUES (
+        p_cod_passageiro, p_cod_voo, p_partida, NULL, 'comprado'
+    );
+
+    RETURN QUERY
+    SELECT ps.cod_passageiro, ps.nome, p_cod_voo, p_partida, NULL::VARCHAR(10), 'comprado'::VARCHAR(30)
+    FROM passageiros ps
+    WHERE ps.cod_passageiro = p_cod_passageiro;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- RF13: check-in com atribuição de assento (specs/05-passageiros-checkin-bagagem.md)
 -- ---------------------------------------------------------------------------
 

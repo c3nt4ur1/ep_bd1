@@ -225,3 +225,15 @@ reimprimir o comprovante.
   etiqueta calculada é `BAG-2005-03`.
 - 2001 no voo 5002 (ainda `comprado`): 422 "check-in necessário".
 - Peso 40 kg: 422.
+
+## RF15 — Adicionar passageiro a um voo
+
+No detalhe de um voo programado ou atrasado, a ação **Adicionar passageiro**
+permite buscar um passageiro já cadastrado por código, nome ou CPF e confirmar
+sua inclusão. A reserva começa com status `comprado` e sem assento; o assento é
+atribuído posteriormente no check-in.
+
+`addPassengerToFlight` chama `fn_adicionar_passageiro_voo`, que serializa
+inclusões concorrentes por voo, rejeita voos inexistentes ou já iniciados,
+passageiros inexistentes, duplicatas e voos sem assentos disponíveis. Os erros de
+regra são mostrados na interface com a mensagem retornada pelo banco.
