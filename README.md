@@ -60,6 +60,37 @@ Todas as etapas são idempotentes: rodar o script duas vezes seguidas não gera 
 nem duplica dados. Rode-o novamente sempre que `migrations.sql` ou
 `operations.sql` mudarem.
 
+### Histórico de operações (2020 até hoje)
+
+Para demonstrar as consultas com volume e diferenças reais entre os anos, use
+`setup/populate_history.py`. Ele **apaga os dados de todas as tabelas do projeto**
+e gera, numa única transação, cerca de 5,7 mil voos, 167 mil passageiros (cada um
+com nome único, de um ou dois sobrenomes), 800 mil reservas e 250 mil bagagens, de
+2020-01-01 até o momento da execução, mais os voos programados para os 6 meses
+seguintes (até o dia 1º do mês seguinte; rodando em 29/11/2026, até 01/06/2027),
+com as reservas vendidas até agora.
+
+```powershell
+python setup/populate_history.py --dry-run   # só gera, verifica e mostra o resumo
+python setup/populate_history.py             # grava no banco do .env (pede confirmação)
+```
+
+Opções: `--escala 0.5` (metade dos voos; a escala 1 ocupa cerca de 220 MB, e o plano
+gratuito do Supabase tem 500 MB), `--seed` (outra sequência aleatória),
+`--agora AAAA-MM-DDTHH:MM` (instante tratado como "agora"), `--meses-futuros` e
+`--yes` (sem confirmação). Com a mesma semente e o mesmo `--agora`, os dados são
+idênticos.
+
+Os anos diferem por fatos reais: pandemia (cancelamentos em massa em março/2020,
+malha a 10%, aeronaves armazenadas, fronteiras da Argentina e dos EUA fechadas),
+querosene caro com a guerra na Ucrânia em 2022, inspeções dos motores GTF em
+2023–2026, Buenos Aires lotada de brasileiros em 2023 e argentinos vindo ao Brasil
+a partir de 2024, enchentes que fecharam o Salgado Filho em 2024, falha da
+CrowdStrike, furacão Milton, Círio de Nazaré, COP30 em Belém e Copa do Mundo de 2026.
+Há também sazonalidade (férias, Carnaval, dias úteis em rotas de negócios) e clima
+(tempestades de verão, nevoeiro de inverno). O fim da execução sugere parâmetros
+para demonstrar cada relatório. Os horários estão no fuso de Brasília.
+
 O arquivo `.env` é ignorado pelo Git e não deve ser versionado.
 
 ## Banco de dados
