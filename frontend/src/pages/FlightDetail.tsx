@@ -61,7 +61,12 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const [addPassengerOpen, setAddPassengerOpen] = useState(false);
   const [seatChangeFor, setSeatChangeFor] = useState<FlightPassenger | null>(null);
   const [seatChange, setSeatChange] = useState('');
+  const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
   const [boardingPassError, setBoardingPassError] = useState('');
+  const selectedSeatData = seatMap.data.find((seat) => seat.assento === selectedSeat);
+  const selectedPassenger = selectedSeatData?.cod_passageiro == null
+    ? undefined
+    : passengers.data.find((passenger) => passenger.cod_passageiro === selectedSeatData.cod_passageiro);
   /** Check-in, boarding and baggage are only possible before departure. */
   const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
 
@@ -176,12 +181,16 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
         }}
       />
 
-      <div className="detail-grid">
-        <section className="panel">
+      <div className={`detail-grid${selectedSeatData ? ' has-selected-seat' : ''}`}>
+        <section className="panel seat-map-panel">
           <div className="panel-heading"><div><h2>Ocupação e assentos</h2><p>{info.qtd_assentos} assentos · 6 por fileira (A–F)</p></div><span className="endpoint">getFlightSeatMap</span></div>
           <ErrorMessage message={occupancy.error || seatMap.error} />
           {occupancy.data[0] && <OccupancyTiles occupancy={occupancy.data[0]} />}
-          {seatMap.loading && seatMap.data.length === 0 ? <Loading /> : <SeatMap seats={seatMap.data} />}
+          {seatMap.loading && seatMap.data.length === 0 ? <Loading /> : <SeatMap
+            seats={seatMap.data}
+            selected={selectedSeat ?? undefined}
+            onSeatClick={(seat) => setSelectedSeat(seat.assento)}
+          />}
         </section>
         <section className="panel">
           <div className="panel-heading"><div><h2>Histórico de status</h2><p>Registros de status_voo em ordem cronológica</p></div></div>
@@ -196,6 +205,30 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
             ))}
           </ol>
         </section>
+        {selectedSeatData && <section className="panel selected-seat-panel" aria-live="polite">
+          <div className="panel-heading">
+            <div>
+              <h2>{selectedPassenger?.nome ?? 'Detalhes do assento'}</h2>
+              <p>Assento {selectedSeatData.assento}{selectedPassenger ? ` · Código ${selectedPassenger.cod_passageiro}` : ''}</p>
+            </div>
+            {selectedPassenger && <StatusBadge status={selectedPassenger.status} />}
+          </div>
+          {selectedPassenger ? <>
+            <div className="profile-fields">
+              <div className="profile-field"><span>CPF</span><strong>{formatCpf(selectedPassenger.cpf)}</strong></div>
+              <div className="profile-field"><span>Nacionalidade</span><strong>{selectedPassenger.nacionalidade}</strong></div>
+              <div className="profile-field"><span>Check-in</span><strong>{formatShortDateTime(selectedPassenger.datahora_checkin)}</strong></div>
+              <div className="profile-field"><span>Bagagens</span><strong>{selectedPassenger.qtd_bagagens > 0 ? `${selectedPassenger.qtd_bagagens} · ${formatWeight(selectedPassenger.peso_bagagens)}` : 'Nenhuma'}</strong></div>
+            </div>
+            {open && selectedPassenger.status === 'realizou_checkin' && (
+              <button type="button" className="primary-button seat-board-button" onClick={() => setBoardFor(selectedPassenger)}>
+                Embarcar passageiro
+              </button>
+            )}
+          </> : <p className="empty-result">{selectedSeatData.ocupado
+            ? (passengers.loading ? 'Carregando informações do passageiro…' : 'Não foi possível encontrar os dados da reserva.')
+            : 'Este assento está livre.'}</p>}
+        </section>}
       </div>
 
       <section className="panel">

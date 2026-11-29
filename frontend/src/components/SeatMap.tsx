@@ -16,6 +16,8 @@ type SeatMapProps = {
   selected?: string;
   /** When set, free seats (and `allowSeat`) can be clicked. */
   onSelect?: (seat: string) => void;
+  /** Called when any seat is clicked, including occupied seats. */
+  onSeatClick?: (seat: Seat) => void;
   /** An occupied seat that may still be chosen (the passenger's own seat). */
   allowSeat?: string;
 };
@@ -24,7 +26,7 @@ const LEFT = ['A', 'B', 'C'];
 const RIGHT = ['D', 'E', 'F'];
 
 /** Seat grid with 6 columns (A–F) and the aisle between C and D. */
-export default function SeatMap({ seats, selected, onSelect, allowSeat }: SeatMapProps) {
+export default function SeatMap({ seats, selected, onSelect, onSeatClick, allowSeat }: SeatMapProps) {
   const rows = new Map<number, Map<string, Seat>>();
   for (const seat of seats) {
     const letter = seat.letra.trim();
@@ -36,7 +38,8 @@ export default function SeatMap({ seats, selected, onSelect, allowSeat }: SeatMa
     const seat = row.get(letter);
     if (!seat) return <span className="seat placeholder" key={letter} />;
     const selectable = Boolean(onSelect) && (!seat.ocupado || seat.assento === allowSeat);
-    const classes = ['seat', seat.ocupado ? `taken ${seat.status ?? ''}` : 'free', selected === seat.assento ? 'selected' : '', selectable ? 'selectable' : '']
+    const clickable = selectable || Boolean(onSeatClick);
+    const classes = ['seat', seat.ocupado ? `taken ${seat.status ?? ''}` : 'free', selected === seat.assento ? 'selected' : '', clickable ? 'selectable' : '']
       .join(' ').replace(/\s+/g, ' ').trim();
     const title = seat.ocupado
       ? `${seat.assento} · ${seat.nome ?? 'Passageiro'} (${statusLabel(seat.status)})`
@@ -48,8 +51,12 @@ export default function SeatMap({ seats, selected, onSelect, allowSeat }: SeatMa
         className={classes}
         title={title}
         aria-label={title}
-        disabled={!selectable}
-        onClick={selectable ? () => onSelect?.(seat.assento) : undefined}
+        aria-pressed={selected === seat.assento}
+        disabled={!clickable}
+        onClick={clickable ? () => {
+          if (selectable) onSelect?.(seat.assento);
+          onSeatClick?.(seat);
+        } : undefined}
       >
         {letter}
       </button>
