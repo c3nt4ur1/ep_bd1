@@ -9,6 +9,18 @@ Projeto do exercício-programa de Banco de Dados 1.
 - `backend/`: servidor Java com Spring Boot.
 - `frontend/`: aplicação web React + TypeScript para operações aéreas.
 
+## Uso da plataforma (Para a professora)
+1. Clone o repositório
+2. Crie o arquivo `.env` com o conteúdo fornecido pelo grupo por meio seguro
+3. No diretório clonado, execute
+
+```
+make run
+
+```
+
+4. Acesse `http://localhost`. Cuidado para não usar HTTPS por engano. 
+
 ## Configuração
 
 1. Crie ou copie `.env.example` para `.env` na raiz deste projeto.
