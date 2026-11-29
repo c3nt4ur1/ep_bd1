@@ -170,6 +170,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `finishMaintenance` | cod_aeronave, fim | encerra a manutenção aberta, grava a duração em dias e volta a aeronave à operação (RF09) |
 | `updateAircraftStatus` | cod_aeronave, status, horário | muda o status para em_operacao, indisponivel ou fora_de_servico (RF09) |
 | `checkIn` | cod_passageiro, cod_voo, partida, assento (opcional) | realiza o check-in e devolve o cartão de embarque (RF13) |
+| `getBoardingPass` | cod_passageiro, cod_voo, partida | cartão de embarque existente para reimpressão (RF13) |
 | `checkBaggage` | cod_passageiro, cod_voo, partida, peso (kg) | despacha uma bagagem, gera a etiqueta e devolve o comprovante (RF14) |
 | `getBaggageReceipt` | etiqueta | comprovante de uma bagagem, para reimpressão (RF14) |
 | `findAvailableAircraft` | cod_voo, partida | aeronaves candidatas para o voo, aptas primeiro, com o motivo das inaptas (RF04) |
@@ -180,6 +181,7 @@ Parâmetros na ordem em que devem ser enviados. Parâmetros opcionais aceitam `"
 | `boardPassenger` | cod_passageiro, cod_voo, partida | embarca um passageiro com check-in (RF06) |
 | `findPassenger` | código, nome, CPF (opcionais) | passageiros encontrados, no máximo 50 (RF12) |
 | `getPassengerInfo` | código | dados do passageiro e histórico de voos com status do voo e bagagens (RF12) |
+| `registerPassenger` | nome, CPF, data de nascimento, nacionalidade | cadastra um passageiro e devolve os dados gerados |
 
 ## Conexão com o banco
 

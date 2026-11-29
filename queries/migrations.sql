@@ -24,6 +24,11 @@ SELECT setval('seq_manutencao_aeronave',
               COALESCE((SELECT MAX(cod_manutencao) FROM manutencao_aeronave), 0) + 1, false);
 ALTER TABLE manutencao_aeronave ALTER COLUMN cod_manutencao SET DEFAULT nextval('seq_manutencao_aeronave');
 
+CREATE SEQUENCE IF NOT EXISTS seq_passageiro OWNED BY passageiros.cod_passageiro;
+SELECT setval('seq_passageiro',
+              COALESCE((SELECT MAX(cod_passageiro) FROM passageiros), 0) + 1, false);
+ALTER TABLE passageiros ALTER COLUMN cod_passageiro SET DEFAULT nextval('seq_passageiro');
+
 -- ---------------------------------------------------------------------------
 -- 1.5 Colunas e restrições adicionais
 -- ---------------------------------------------------------------------------

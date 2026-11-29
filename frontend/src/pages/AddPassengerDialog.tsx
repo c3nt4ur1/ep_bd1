@@ -4,6 +4,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { ErrorMessage } from '../components/Feedback';
 import { formatCpf } from '../format';
 import type { FlightKey } from '../navigation';
+import { useQuery } from '../hooks';
+import SeatMap, { type Seat } from '../components/SeatMap';
 
 type PassengerSummary = {
   cod_passageiro: number;
@@ -31,6 +33,8 @@ export default function AddPassengerDialog({ flight, onAdded, onClose }: AddPass
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
+  const [seat, setSeat] = useState('');
+  const seats = useQuery<Seat>('getFlightSeatMap', [flight.cod_voo, flight.datahora_estimado_partida]);
 
   async function search() {
     const codigo = form.codigo.trim();
@@ -64,10 +68,11 @@ export default function AddPassengerDialog({ flight, onAdded, onClose }: AddPass
 
   async function addSelected() {
     if (!selected) return;
-    const [added] = await runQuery<AddedPassenger>('addPassengerToFlight', [
+    const [added] = await runQuery<AddedPassenger>('addPassengerToFlightWithSeat', [
       selected.cod_passageiro,
       flight.cod_voo,
       flight.datahora_estimado_partida,
+      seat.trim(),
     ]);
     if (!added) throw new Error('A API não retornou o passageiro adicionado.');
     onAdded(added);
@@ -111,6 +116,15 @@ export default function AddPassengerDialog({ flight, onAdded, onClose }: AddPass
       ))}
     </div>}
     {selected && <p className="selected-hint">Selecionado: <b>{selected.nome}</b> · confirme para adicionar ao voo.</p>}
+    {selected && <>
+      <div className="form-grid">
+        <label>Assento <span>(opcional, ex.: 08A)</span>
+          <input value={seat} onChange={(event) => setSeat(event.target.value)} placeholder="Automático" maxLength={4} />
+        </label>
+      </div>
+      <SeatMap seats={seats.data} selected={seat.trim().toUpperCase()} onSelect={setSeat} />
+      {seats.error && <ErrorMessage message={seats.error} />}
+    </>}
     {!loading && passengers.length === 0 && !searchError && (
       <p className="empty-result">{hasSearched ? 'Nenhum passageiro encontrado.' : 'Busque por código, nome ou CPF para selecionar um passageiro.'}</p>
     )}

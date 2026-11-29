@@ -59,6 +59,9 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
   const [boardFor, setBoardFor] = useState<FlightPassenger | null>(null);
   const [addPassengerOpen, setAddPassengerOpen] = useState(false);
+  const [seatChangeFor, setSeatChangeFor] = useState<FlightPassenger | null>(null);
+  const [seatChange, setSeatChange] = useState('');
+  const [boardingPassError, setBoardingPassError] = useState('');
   /** Check-in, boarding and baggage are only possible before departure. */
   const open = Boolean(info && ['programado', 'atrasado'].includes(info.status_atual ?? 'programado') && !info.datahora_partida);
 
@@ -72,13 +75,39 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
   }, [header.reload, history.reload, occupancy.reload, seatMap.reload, passengers.reload]);
 
   function passengerActions(passenger: FlightPassenger) {
-    if (!open) return null;
     return <span className="row-actions">
-      {passenger.status === 'comprado' && (
+      <button
+        type="button"
+        className="small-button"
+        onClick={async () => {
+          setBoardingPassError('');
+          try {
+            const [pass] = await runQuery<BoardingPassData>('getBoardingPass', [
+              passenger.cod_passageiro,
+              flight.cod_voo,
+              flight.datahora_estimado_partida,
+            ]);
+            if (!pass) {
+              setBoardingPassError(`O cartão de embarque de ${passenger.nome} só fica disponível após o check-in.`);
+              return;
+            }
+            setBoardingPass(pass);
+          } catch (requestError) {
+            setBoardingPassError(requestError instanceof Error ? requestError.message : 'Não foi possível carregar o cartão de embarque.');
+          }
+        }}
+      >Imprimir cartão</button>
+      <button type="button" className="small-button" onClick={() => setBaggageFor(passenger)}>Despachar bagagem</button>
+      {open && passenger.status !== 'cancelado' && passenger.status !== 'no_show' && (
+        <button type="button" className="small-button" onClick={() => {
+          setSeatChangeFor(passenger);
+          setSeatChange(passenger.assento ?? '');
+        }}>Mudar assento</button>
+      )}
+      {open && passenger.status === 'comprado' && (
         <button type="button" className="small-button" onClick={() => setCheckInFor(passenger)}>Check-in</button>
       )}
-      {passenger.status === 'realizou_checkin' && <>
-        <button type="button" className="small-button" onClick={() => setBaggageFor(passenger)}>Despachar bagagem</button>
+      {open && passenger.status === 'realizou_checkin' && <>
         <button type="button" className="small-button" onClick={() => setBoardFor(passenger)}>Embarcar</button>
       </>}
     </span>;
@@ -178,6 +207,7 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
           </div>
         </div>
         <ErrorMessage message={passengers.error} />
+        <ErrorMessage message={boardingPassError} />
         <DataTable
           columns={passengerColumns}
           rows={passengers.data}
@@ -210,6 +240,39 @@ export default function FlightDetail({ flight, navigate, onBack }: FlightDetailP
         reloadAll();
       }}
     />}
+    {seatChangeFor && <ConfirmDialog
+      title={`Mudar assento — ${seatChangeFor.nome}`}
+      confirmLabel="Confirmar mudança"
+      onClose={() => setSeatChangeFor(null)}
+      onConfirm={async () => {
+        if (!seatChange.trim()) throw new Error('Selecione ou informe um assento.');
+        await runQuery('changePassengerSeat', [
+          seatChangeFor.cod_passageiro,
+          flight.cod_voo,
+          flight.datahora_estimado_partida,
+          seatChange.trim(),
+        ]);
+        setNotice(`Assento de ${seatChangeFor.nome} alterado para ${seatChange.trim().toUpperCase()}.`);
+        setSeatChangeFor(null);
+        reloadAll();
+      }}
+      disabled={!seatChange.trim()}
+      wide
+    >
+      <p>Assento atual: <b>{seatChangeFor.assento ?? 'nenhum'}</b>. Selecione um assento livre no mapa.</p>
+      <div className="form-grid">
+        <label>Assento
+          <input value={seatChange} onChange={(event) => setSeatChange(event.target.value)} placeholder="Ex.: 08A" maxLength={4} />
+        </label>
+      </div>
+      <SeatMap
+        seats={seatMap.data}
+        selected={seatChange.trim().toUpperCase()}
+        onSelect={setSeatChange}
+        allowSeat={seatChangeFor.assento ?? undefined}
+      />
+      {seatMap.error && <ErrorMessage message={seatMap.error} />}
+    </ConfirmDialog>}
     {boardingPass && <BoardingPass pass={boardingPass} onClose={() => setBoardingPass(null)} />}
     {baggageFor && <BaggageDialog
       flight={flight}

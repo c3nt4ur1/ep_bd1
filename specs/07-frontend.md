@@ -56,8 +56,11 @@ Colunas: voo, rota, partida prevista/real, chegada prevista/real, aeronave, stat
 - Ações por linha:
   - **Check-in** (status `comprado`): modal com campo de assento opcional ou clique
     no mapa → `checkIn`; mostra o cartão de embarque retornado.
+  - **Imprimir cartão**: sempre disponível; recupera com `getBoardingPass` e
+    permite imprimir após check-in.
+  - **Despachar bagagem**: sempre disponível; o banco valida status do passageiro
+    e do voo antes de aceitar o peso informado.
   - **Embarcar** (status `realizou_checkin`) → `boardPassenger`.
-  - **Despachar bagagem** (status `realizou_checkin`): campo peso → `checkBaggage`;
     mostra o comprovante (componente `Receipt`) com botão "Imprimir"
     (`window.print()` com CSS `@media print`).
 - Barra de ações do voo, habilitadas conforme a máquina de estados (spec 03):

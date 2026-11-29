@@ -417,10 +417,12 @@ $$;
 -- Registra uma reserva sem assento; a atribuição é feita durante o check-in.
 -- O bloqueio do voo serializa inclusões concorrentes e protege o limite de assentos.
 DROP FUNCTION IF EXISTS fn_adicionar_passageiro_voo(INTEGER, INTEGER, TIMESTAMP);
+DROP FUNCTION IF EXISTS fn_adicionar_passageiro_voo(INTEGER, INTEGER, TIMESTAMP, VARCHAR);
 CREATE FUNCTION fn_adicionar_passageiro_voo(
     p_cod_passageiro INTEGER,
     p_cod_voo        INTEGER,
-    p_partida        TIMESTAMP
+    p_partida        TIMESTAMP,
+    p_assento        VARCHAR DEFAULT NULL
 )
 RETURNS TABLE (
     cod_passageiro            INTEGER,
@@ -438,6 +440,7 @@ DECLARE
     v_status_reserva  VARCHAR;
     v_qtd_assentos    INTEGER;
     v_reservas_ativas INTEGER;
+    v_assento         VARCHAR := fn_normalizar_assento(p_assento);
 BEGIN
     SELECT * INTO v_voo
     FROM voo v
@@ -486,14 +489,120 @@ BEGIN
         RAISE EXCEPTION 'Voo lotado.' USING ERRCODE = 'P0001';
     END IF;
 
+    IF v_assento IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM fn_layout_assentos(v_qtd_assentos) l WHERE l.assento = v_assento) THEN
+            RAISE EXCEPTION 'Assento % não existe nesta aeronave (% assentos, 6 por fileira, A a F).',
+                v_assento, v_qtd_assentos USING ERRCODE = 'P0001';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM passageiro_voo pv
+            WHERE pv.cod_voo = p_cod_voo
+              AND pv.datahora_estimado_partida = p_partida
+              AND pv.assento = v_assento
+              AND pv.status <> 'cancelado'
+        ) THEN
+            RAISE EXCEPTION 'Assento % ocupado.', v_assento USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
     INSERT INTO passageiro_voo (
         cod_passageiro, cod_voo, datahora_estimado_partida, assento, status
     ) VALUES (
-        p_cod_passageiro, p_cod_voo, p_partida, NULL, 'comprado'
+        p_cod_passageiro, p_cod_voo, p_partida, v_assento, 'comprado'
     );
 
     RETURN QUERY
-    SELECT ps.cod_passageiro, ps.nome, p_cod_voo, p_partida, NULL::VARCHAR(10), 'comprado'::VARCHAR(30)
+    SELECT ps.cod_passageiro, ps.nome, p_cod_voo, p_partida, v_assento, 'comprado'::VARCHAR(30)
+    FROM passageiros ps
+    WHERE ps.cod_passageiro = p_cod_passageiro;
+END;
+$$;
+
+-- Altera o assento de uma reserva ativa em voo programado ou atrasado.
+DROP FUNCTION IF EXISTS fn_alterar_assento_passageiro(INTEGER, INTEGER, TIMESTAMP, VARCHAR);
+CREATE FUNCTION fn_alterar_assento_passageiro(
+    p_cod_passageiro INTEGER,
+    p_cod_voo        INTEGER,
+    p_partida        TIMESTAMP,
+    p_assento        VARCHAR
+)
+RETURNS TABLE (
+    cod_passageiro INTEGER,
+    nome           VARCHAR(150),
+    assento        VARCHAR(10)
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_voo          voo%ROWTYPE;
+    v_status_voo   VARCHAR;
+    v_reserva      passageiro_voo%ROWTYPE;
+    v_qtd_assentos INTEGER;
+    v_assento      VARCHAR := fn_normalizar_assento(p_assento);
+BEGIN
+    SELECT * INTO v_voo
+    FROM voo v
+    WHERE v.cod_voo = p_cod_voo AND v.datahora_estimado_partida = p_partida
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Voo % de % não encontrado.', p_cod_voo, to_char(p_partida, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status_voo
+    FROM vw_status_atual_voo s
+    WHERE s.cod_voo = p_cod_voo AND s.datahora_estimado_partida = p_partida;
+    v_status_voo := COALESCE(v_status_voo, 'programado');
+    IF v_status_voo NOT IN ('programado', 'atrasado') OR v_voo.datahora_partida IS NOT NULL THEN
+        RAISE EXCEPTION 'Não é possível alterar assentos: voo %.', fn_rotulo_status(v_status_voo)
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT * INTO v_reserva
+    FROM passageiro_voo pv
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Passageiro % não possui reserva neste voo.', p_cod_passageiro
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF v_reserva.status = 'cancelado' THEN
+        RAISE EXCEPTION 'A reserva do passageiro % neste voo está cancelada.', p_cod_passageiro
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF v_assento IS NULL THEN
+        RAISE EXCEPTION 'Informe um assento válido.' USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT m.qtd_assentos INTO v_qtd_assentos
+    FROM aeronaves a
+    JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+    WHERE a.cod_aeronave = v_voo.cod_aeronave;
+
+    IF NOT EXISTS (SELECT 1 FROM fn_layout_assentos(v_qtd_assentos) l WHERE l.assento = v_assento) THEN
+        RAISE EXCEPTION 'Assento % não existe nesta aeronave (% assentos, 6 por fileira, A a F).',
+            v_assento, v_qtd_assentos USING ERRCODE = 'P0001';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM passageiro_voo pv
+        WHERE pv.cod_voo = p_cod_voo
+          AND pv.datahora_estimado_partida = p_partida
+          AND pv.assento = v_assento
+          AND pv.status <> 'cancelado'
+          AND pv.cod_passageiro <> p_cod_passageiro
+    ) THEN
+        RAISE EXCEPTION 'Assento % ocupado.', v_assento USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE passageiro_voo pv
+    SET assento = v_assento
+    WHERE pv.cod_passageiro = p_cod_passageiro
+      AND pv.cod_voo = p_cod_voo
+      AND pv.datahora_estimado_partida = p_partida;
+
+    RETURN QUERY
+    SELECT ps.cod_passageiro, ps.nome, v_assento
     FROM passageiros ps
     WHERE ps.cod_passageiro = p_cod_passageiro;
 END;

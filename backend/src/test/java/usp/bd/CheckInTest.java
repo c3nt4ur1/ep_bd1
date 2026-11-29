@@ -56,6 +56,17 @@ class CheckInTest extends DatabaseTest {
     }
 
     @Test
+    void retrievesBoardingPassForReprintingAfterCheckIn() throws Exception {
+        assertEquals(0, query("getBoardingPass", 2001, 5002, FLIGHT_5002).size());
+        query("checkIn", 2001, 5002, FLIGHT_5002, "");
+
+        JsonNode passes = query("getBoardingPass", 2001, 5002, FLIGHT_5002);
+        assertEquals(1, passes.size());
+        assertEquals("Maria da Silva", passes.get(0).get("nome").asText());
+        assertEquals("08C", passes.get(0).get("assento").asText());
+    }
+
+    @Test
     void rejectsAnOccupiedSeat() throws Exception {
         QueryResponse response = call("checkIn", 2013, 5009, FLIGHT_5009, "17D");
         assertEquals(422, response.status());

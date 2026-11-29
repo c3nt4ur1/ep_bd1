@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage, runQuery } from '../api';
 import DataTable, { type Column } from '../components/DataTable';
-import { EmptyState, ErrorMessage, Loading } from '../components/Feedback';
+import { EmptyState, ErrorMessage, Loading, SuccessMessage } from '../components/Feedback';
 import Receipt, { type BaggageReceipt } from '../components/Receipt';
 import StatusBadge from '../components/StatusBadge';
 import { formatCpf, formatDate, formatShortDateTime, formatWeight } from '../format';
 import { useQuery } from '../hooks';
 import { flightKey, type Navigate, type PageProps } from '../navigation';
+import RegisterPassengerDialog from './RegisterPassengerDialog';
+import PassengerFlightDialog from './PassengerFlightDialog';
 
 type PassengerSummary = {
   cod_passageiro: number;
@@ -33,12 +35,24 @@ type PassengerFlight = {
 
 type PassengerProfileRow = PassengerSummary & { voos: PassengerFlight[] };
 
-function PassengerProfile({ code, navigate, onBack }: { code: number | string; navigate: Navigate; onBack: () => void }) {
+function PassengerProfile({
+  code,
+  navigate,
+  onBack,
+  operationDate,
+}: {
+  code: number | string;
+  navigate: Navigate;
+  onBack: () => void;
+  operationDate: string;
+}) {
   const profile = useQuery<PassengerProfileRow>('getPassengerInfo', [String(code)]);
   const passenger = profile.data[0];
   const flights = Array.isArray(passenger?.voos) ? passenger.voos : [];
   const [receipt, setReceipt] = useState<BaggageReceipt | null>(null);
   const [receiptError, setReceiptError] = useState('');
+  const [addFlightOpen, setAddFlightOpen] = useState(false);
+  const [addFlightSuccess, setAddFlightSuccess] = useState('');
 
   async function openReceipt(tag: string) {
     setReceiptError('');
@@ -89,6 +103,7 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
       <section className="profile-hero">
         <div className="profile-avatar">◉</div>
         <div><p className="eyebrow">PERFIL DO PASSAGEIRO</p><h2>{passenger.nome}</h2><p className="muted">Código {passenger.cod_passageiro}</p></div>
+        <button type="button" className="primary-button" onClick={() => setAddFlightOpen(true)}>＋ Adicionar a voo</button>
       </section>
       <section className="profile-info">
         <h3>Dados pessoais</h3>
@@ -100,6 +115,7 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
       </section>
       <section className="profile-info">
         <ErrorMessage message={receiptError} />
+        {addFlightSuccess && <SuccessMessage>{addFlightSuccess}</SuccessMessage>}
         <div className="profile-section-heading"><div><h3>Histórico de voos</h3><p>{flights.length} voo{flights.length === 1 ? '' : 's'} · clique num voo para abrir o detalhe</p></div><span className="endpoint">getPassengerInfo</span></div>
         <DataTable
           columns={columns}
@@ -111,15 +127,26 @@ function PassengerProfile({ code, navigate, onBack }: { code: number | string; n
       </section>
     </>}
     {receipt && <Receipt receipt={receipt} onClose={() => setReceipt(null)} />}
+    {addFlightOpen && passenger && <PassengerFlightDialog
+      passenger={passenger}
+      operationDate={operationDate}
+      onClose={() => setAddFlightOpen(false)}
+      onAdded={(flight) => {
+        setAddFlightOpen(false);
+        setAddFlightSuccess(`Passageiro adicionado ao voo ${flight.cod_voo}.`);
+        profile.reload();
+      }}
+    />}
   </div>;
 }
 
-export default function Passengers({ route, navigate }: PageProps) {
+export default function Passengers({ route, navigate, operationDate }: PageProps) {
   const [form, setForm] = useState({ codigo: '', nome: '', cpf: '' });
   const [passengers, setPassengers] = useState<PassengerSummary[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -144,11 +171,14 @@ export default function Passengers({ route, navigate }: PageProps) {
   }
 
   if (route.passenger != null) {
-    return <PassengerProfile code={route.passenger} navigate={navigate} onBack={() => navigate({ page: 'passengers' })} />;
+    return <PassengerProfile code={route.passenger} navigate={navigate} operationDate={operationDate} onBack={() => navigate({ page: 'passengers' })} />;
   }
 
   return <section className="panel feature-view">
-    <div className="panel-heading"><div><h2>Passageiros</h2><p>Pesquise por código, parte do nome ou CPF e selecione um passageiro para ver o perfil e o histórico de voos.</p></div><span className="endpoint">findPassenger</span></div>
+    <div className="panel-heading">
+      <div><h2>Passageiros</h2><p>Pesquise por código, parte do nome ou CPF e selecione um passageiro para ver o perfil e o histórico de voos.</p></div>
+      <button type="button" className="primary-button" onClick={() => setRegisterOpen(true)}>＋ Cadastrar passageiro</button>
+    </div>
     <form onSubmit={submit}>
       <div className="form-grid three-columns">
         <label>Código do passageiro<input value={form.codigo} onChange={(event) => setForm({ ...form, codigo: event.target.value })} inputMode="numeric" /></label>
@@ -169,5 +199,15 @@ export default function Passengers({ route, navigate }: PageProps) {
       ))}
     </div>}
     {passengers.length === 0 && !loading && !error && <EmptyState>{hasSearched ? 'Nenhum passageiro encontrado.' : 'Digite um código, nome ou CPF para buscar passageiros.'}</EmptyState>}
+    {registerOpen && <RegisterPassengerDialog
+      onClose={() => setRegisterOpen(false)}
+      onRegistered={(passenger) => {
+        setRegisterOpen(false);
+        setPassengers([passenger]);
+        setHasSearched(true);
+        setError('');
+        navigate({ page: 'passengers', passenger: passenger.cod_passageiro });
+      }}
+    />}
   </section>;
 }

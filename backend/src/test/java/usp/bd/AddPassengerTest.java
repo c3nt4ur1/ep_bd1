@@ -24,6 +24,20 @@ class AddPassengerTest extends DatabaseTest {
     }
 
     @Test
+    void addsPassengerWithAnAvailableSeat() throws Exception {
+        JsonNode added = query("addPassengerToFlightWithSeat", 2001, 5007, FLIGHT_5007, "8a").get(0);
+        assertEquals("08A", added.get("assento").asText());
+        assertEquals("comprado", added.get("status").asText());
+    }
+
+    @Test
+    void rejectsAnOccupiedSeatAtRegistration() throws Exception {
+        var response = call("addPassengerToFlightWithSeat", 2001, 5009, "2026-10-22T14:00:00", "17D");
+        assertEquals(422, response.status());
+        assertEquals("Assento 17D ocupado.", response.message());
+    }
+
+    @Test
     void rejectsDuplicateClosedFlightAndUnknownPassenger() throws Exception {
         var duplicate = call("addPassengerToFlight", 2011, 5007, FLIGHT_5007);
         assertEquals(422, duplicate.status());
@@ -55,5 +69,28 @@ class AddPassengerTest extends DatabaseTest {
         var response = call("addPassengerToFlight", 2011, 5008, "2026-10-22T22:00:00");
         assertEquals(422, response.status());
         assertEquals("Voo lotado.", response.message());
+    }
+
+    @Test
+    void changesPassengerSeatAndRejectsOccupiedSeat() throws Exception {
+        JsonNode changed = query("changePassengerSeat", 2011, 5007, FLIGHT_5007, "8a").get(0);
+        assertEquals("08A", changed.get("assento").asText());
+
+        executeSql("""
+                UPDATE passageiro_voo
+                SET assento = '08B'
+                WHERE cod_passageiro = (
+                    SELECT pv.cod_passageiro
+                    FROM passageiro_voo pv
+                    WHERE pv.cod_voo = 5007
+                  AND datahora_estimado_partida = TIMESTAMP '2026-10-22 06:00:00'
+                  AND cod_passageiro <> 2011
+                  AND status <> 'cancelado'
+                    LIMIT 1
+                )
+                """);
+        var occupied = call("changePassengerSeat", 2011, 5007, FLIGHT_5007, "08B");
+        assertEquals(422, occupied.status());
+        assertEquals("Assento 08B ocupado.", occupied.message());
     }
 }

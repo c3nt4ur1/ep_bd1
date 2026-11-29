@@ -9,6 +9,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PassengerTest extends DatabaseTest {
 
     @Test
+    void registersPassengerWithGeneratedCodeAndNormalizedCpf() throws Exception {
+        JsonNode passengers = query(
+                "registerPassenger",
+                "Ana Souza",
+                "123.456.789-00",
+                "1994-05-16",
+                "Brasileira"
+        );
+
+        assertEquals(1, passengers.size());
+        JsonNode passenger = passengers.get(0);
+        assertEquals("Ana Souza", passenger.get("nome").asText());
+        assertEquals("12345678900", passenger.get("cpf").asText());
+        assertEquals("Brasileira", passenger.get("nacionalidade").asText());
+
+        JsonNode found = query("findPassenger", "", "", "123.456.789-00");
+        assertEquals(1, found.size());
+    }
+
+    @Test
     void searchByCodeReturnsExactlyOnePassenger() throws Exception {
         JsonNode passengers = query("findPassenger", "2005", "", "");
         assertEquals(1, passengers.size());
