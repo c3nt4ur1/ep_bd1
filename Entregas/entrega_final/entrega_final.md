@@ -23,6 +23,14 @@ Profa. Patrícia Oliveira - EACH-USP - 2026
 
 ## 3. Diagrama EER atualizado
 
+Correção:
+
+1 - Todas cardinalidades foram passadas para o formato correto (min, max).
+
+2 - Alteração do nome de atributos das entidades: Modelo de Aeronave, Status da Aeronave, Status do Voo para maior. Dessa forma, conferindo maior compreenção ao diagrama.  
+
+3 - Remoção do atributo derivado "duração em dias", na entidade Manutenção, a qual possuia "data de fim" e "data de início".
+
 ![Diagrama EER atualizado](./diagrama_eer.jpg)
 
 <div style="page-break-after: always;"></div>
