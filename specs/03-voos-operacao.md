@@ -15,6 +15,19 @@ END IF;
 
 O status atual é lido de `vw_status_atual_voo`.
 
+## Criar voo
+
+Na tela **Voos**, o operador pode criar um voo informando número, aeronave,
+origem, destino, partida e chegada previstas, além de observações opcionais.
+O número pode se repetir em outra data; a chave permanece
+`(cod_voo, datahora_estimado_partida)`.
+
+`createFlight` chama `fn_criar_voo` e, atomicamente, cria o voo e seu status
+inicial `programado`. A função rejeita números não positivos, aeroportos iguais
+ou inexistentes, horários incoerentes, aeronaves que não estejam em operação,
+conflitos de horário com voos não cancelados e rotas acima da autonomia da
+aeronave.
+
 ## Máquina de estados do voo (base de RF05, RF06 e RF08)
 
 | Status atual | Transições permitidas |

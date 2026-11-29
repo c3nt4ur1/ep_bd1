@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import AirportSelect from '../components/AirportSelect';
 import DataTable, { type Column } from '../components/DataTable';
-import { ErrorMessage } from '../components/Feedback';
+import { ErrorMessage, SuccessMessage } from '../components/Feedback';
 import StatusBadge from '../components/StatusBadge';
 import { FLIGHT_STATUS, formatDateTime, formatMinutes, formatShortDateTime, formatTime } from '../format';
 import { useQuery } from '../hooks';
 import { flightKey, type PageProps } from '../navigation';
+import CreateFlightDialog from './CreateFlightDialog';
 import FlightDetail from './FlightDetail';
 import type { Airport, FlightRow } from '../types';
 
@@ -72,6 +73,8 @@ function FlightList({ form, setForm, applied, setApplied, onSelect }: FlightList
     [applied.data, applied.origem, applied.destino, applied.aeroporto, applied.status],
   );
   const [formError, setFormError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [success, setSuccess] = useState('');
 
   function update(field: keyof Filters, value: string) {
     setForm({ ...form, [field]: value });
@@ -91,7 +94,10 @@ function FlightList({ form, setForm, applied, setApplied, onSelect }: FlightList
   return <section className="panel feature-view">
     <div className="panel-heading">
       <div><h2>Voos programados</h2><p>Consulte por data, rota (origem e destino), aeroporto ou status atual.</p></div>
-      <span className="endpoint">searchFlights</span>
+      <div>
+        <span className="endpoint">searchFlights</span>
+        <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}>＋ Criar voo</button>
+      </div>
     </div>
     <form onSubmit={submit}>
       <div className="form-grid filters-grid">
@@ -113,6 +119,7 @@ function FlightList({ form, setForm, applied, setApplied, onSelect }: FlightList
       </div>
     </form>
     <ErrorMessage message={formError || flights.error || airports.error} />
+    {success && <SuccessMessage>{success}</SuccessMessage>}
     {hasFilter(applied) && <>
       <p className="result-count">
         {flights.loading ? 'Consultando…' : `${flights.data.length} voo${flights.data.length === 1 ? '' : 's'} encontrado${flights.data.length === 1 ? '' : 's'}`}
@@ -127,6 +134,20 @@ function FlightList({ form, setForm, applied, setApplied, onSelect }: FlightList
         empty="Nenhum voo encontrado para os filtros informados."
       />
     </>}
+    {createOpen && <CreateFlightDialog
+      airports={airports.data}
+      airportsLoading={airports.loading}
+      airportsError={airports.error}
+      onClose={() => setCreateOpen(false)}
+      onCreated={(flight) => {
+        const filters = { ...EMPTY_FILTERS, data: flight.datahora_estimado_partida.slice(0, 10) };
+        setForm(filters);
+        setApplied(filters);
+        setFormError('');
+        setSuccess(`Voo ${flight.cod_voo} criado e programado.`);
+        setCreateOpen(false);
+      }}
+    />}
   </section>;
 }
 

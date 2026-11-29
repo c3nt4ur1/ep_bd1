@@ -64,6 +64,123 @@ LANGUAGE sql IMMUTABLE AS $$
            END::varchar
 $$;
 
+-- Cria um voo programado e valida rota, aeronave, autonomia e conflitos.
+DROP FUNCTION IF EXISTS fn_criar_voo(INTEGER, INTEGER, VARCHAR, VARCHAR, TIMESTAMP, TIMESTAMP, VARCHAR);
+CREATE FUNCTION fn_criar_voo(
+    p_cod_voo          INTEGER,
+    p_cod_aeronave     INTEGER,
+    p_origem           VARCHAR,
+    p_destino          VARCHAR,
+    p_partida          TIMESTAMP,
+    p_chegada          TIMESTAMP,
+    p_observacoes      VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    cod_voo                       INTEGER,
+    datahora_estimado_partida     TIMESTAMP,
+    datahora_estimado_chegada     TIMESTAMP,
+    cod_aeronave                  INTEGER,
+    cod_aeroporto_origem          CHAR(4),
+    cod_aeroporto_destino         CHAR(4),
+    status_atual                  VARCHAR
+)
+LANGUAGE plpgsql AS $$
+#variable_conflict use_column
+DECLARE
+    v_origem       VARCHAR := upper(NULLIF(trim(p_origem), ''));
+    v_destino      VARCHAR := upper(NULLIF(trim(p_destino), ''));
+    v_modelo       modelo_aeronave%ROWTYPE;
+    v_status       VARCHAR;
+    v_conflito     voo%ROWTYPE;
+    v_distancia    NUMERIC;
+    v_datahora     TIMESTAMP := LOCALTIMESTAMP(0);
+    v_observacoes  VARCHAR := NULLIF(trim(p_observacoes), '');
+BEGIN
+    IF p_cod_voo IS NULL OR p_cod_voo <= 0 THEN
+        RAISE EXCEPTION 'O número do voo deve ser um inteiro positivo.' USING ERRCODE = 'P0001';
+    END IF;
+    IF p_partida IS NULL OR p_chegada IS NULL OR p_chegada <= p_partida THEN
+        RAISE EXCEPTION 'A chegada prevista deve ser posterior à partida prevista.' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_origem IS NULL OR v_destino IS NULL THEN
+        RAISE EXCEPTION 'Informe os aeroportos de origem e destino.' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_origem = v_destino THEN
+        RAISE EXCEPTION 'A origem e o destino devem ser diferentes.' USING ERRCODE = 'P0001';
+    END IF;
+    IF char_length(v_observacoes) > 500 THEN
+        RAISE EXCEPTION 'As observações devem ter no máximo 500 caracteres.' USING ERRCODE = 'P0001';
+    END IF;
+    PERFORM 1 FROM aeroportos a WHERE a.cod_icao = v_origem;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Aeroporto de origem % não encontrado.', v_origem USING ERRCODE = 'P0001';
+    END IF;
+    PERFORM 1 FROM aeroportos a WHERE a.cod_icao = v_destino;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Aeroporto de destino % não encontrado.', v_destino USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT m.* INTO v_modelo
+    FROM aeronaves a
+    JOIN modelo_aeronave m ON m.cod_modelo_aeronave = a.cod_modelo_aeronave
+    WHERE a.cod_aeronave = p_cod_aeronave
+    FOR UPDATE OF a;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Aeronave % não encontrada.', p_cod_aeronave USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT s.status INTO v_status
+    FROM vw_status_atual_aeronave s
+    WHERE s.cod_aeronave = p_cod_aeronave;
+    IF COALESCE(v_status, '') <> 'em_operacao' THEN
+        RAISE EXCEPTION 'Aeronave % está %: somente aeronaves em operação podem receber voos.',
+            p_cod_aeronave, fn_rotulo_status(v_status) USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT v.* INTO v_conflito
+    FROM voo v
+    LEFT JOIN vw_status_atual_voo s
+           ON s.cod_voo = v.cod_voo
+          AND s.datahora_estimado_partida = v.datahora_estimado_partida
+    WHERE v.cod_aeronave = p_cod_aeronave
+      AND COALESCE(s.status, '') <> 'cancelado'
+      AND v.datahora_estimado_partida < p_chegada
+      AND v.datahora_estimado_chegada > p_partida
+    ORDER BY v.datahora_estimado_partida
+    LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'Aeronave % já está alocada no voo % (% a %).',
+            p_cod_aeronave, v_conflito.cod_voo,
+            to_char(v_conflito.datahora_estimado_partida, 'DD/MM/YYYY HH24:MI'),
+            to_char(v_conflito.datahora_estimado_chegada, 'DD/MM/YYYY HH24:MI')
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    v_distancia := fn_distancia_km(v_origem, v_destino);
+    IF v_distancia > v_modelo.autonomia_km THEN
+        RAISE EXCEPTION 'Autonomia insuficiente: a aeronave % alcança % km e a rota tem % km.',
+            p_cod_aeronave, v_modelo.autonomia_km, v_distancia USING ERRCODE = 'P0001';
+    END IF;
+
+    INSERT INTO voo (
+        cod_voo, cod_aeronave, cod_aeroporto_origem, cod_aeroporto_destino,
+        datahora_estimado_partida, datahora_estimado_chegada, observacoes
+    ) VALUES (
+        p_cod_voo, p_cod_aeronave, v_origem, v_destino,
+        p_partida, p_chegada, v_observacoes
+    );
+    INSERT INTO status_voo (
+        cod_voo, datahora_estimado_partida, status, datahora, descricao
+    ) VALUES (
+        p_cod_voo, p_partida, 'programado', v_datahora, 'Voo criado'
+    );
+
+    RETURN QUERY
+    SELECT p_cod_voo, p_partida, p_chegada, p_cod_aeronave,
+           v_origem::CHAR(4), v_destino::CHAR(4), 'programado'::VARCHAR;
+END;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- RF09: manutenção e status de aeronaves (specs/04-aeronaves-manutencao.md)
 -- ---------------------------------------------------------------------------
